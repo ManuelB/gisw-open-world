@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { t } from '../../../i18n';
+import { COLORS } from '../../../games/pictogram';
 import { STATIONS } from '../../../games/stations';
 import { collide, floating, type Box, type Zone } from '../../kit';
 import { BLUE, OAK, sign, YELLOW } from './hall';
 import { bar, pipe, rod, soft, type Atlas, type Maker, type V3 } from './make';
-import { banner, cheer, griffin, matPicture, signPicture } from './pictures';
+import { banner, cheer, griffin, matPicture } from './pictures';
 import { COURT, HALL } from './plan';
 
 const STEEL = '#c3c8cc', DARK = '#2a2f33', LEATHER = '#b98a5c', Q = Math.PI / 2;
@@ -204,14 +205,11 @@ export function store(m: Maker, ball: (kind: number, r: number, at: V3) => void)
 
 /** Mats, signs, letters and banners: everything with something drawn on it */
 export function places(m: Maker, zone: Zone, walls: Atlas, floor: Atlas, spots: [number, number][], y: number): void {
-  const { b } = m, colors = [['#c8402f', '#93261a'], ['#1d5fa8', '#123f74'], ['#2f7a4d', '#1c5231'], ['#8a4fa0', '#5e3070']] as const, material = sign(walls), print = new THREE.MeshStandardMaterial({ map: floor.texture, roughness: 0.55, envMap: (m.kinds.satin as THREE.MeshStandardMaterial).envMap, envMapIntensity: 1.7 });
+  const { b } = m, material = sign(walls), print = new THREE.MeshStandardMaterial({ map: floor.texture, roughness: 0.55, envMap: (m.kinds.satin as THREE.MeshStandardMaterial).envMap, envMapIntensity: 1.7 });
   STATIONS.filter((s) => s.level === 'gym').forEach((station, i) => {
-    const [x, z] = spots[i]!, [color, dark] = colors[i]!, title = t(station.title), W = 2.3, D = 3.45;
+    const [x, z] = spots[i]!, [color, dark] = COLORS[station.exercise!], title = t(station.title), W = 2.3, D = 3.45;
     m.put('satin', soft(W, 0.05, D, 0.02, 1), dark, [x, 0.025, z]);
-    const top = b.mesh(floor.plane(256, 384, W - 0.04, (c) => matPicture(c, 256, 384, station.exercise!, title, color, dark)), print, x, 0.052, z, false); top.rotation.x = -Q; top.castShadow = false;
-    // Board on the pier behind it
-    m.box('satin', 0.86, 1.16, 0.03, x, 1.32, -10.335, '#aeb4b6', 0.012);
-    b.mesh(walls.plane(212, 288, 0.8, (c) => signPicture(c, 212, 288, station.exercise!, title, color)), material, x, 1.9, -10.312, false);
+    const top = b.mesh(floor.plane(384, 576, W - 0.04, (c) => matPicture(c, 384, 576, station.exercise!, title)), print, x, 0.052, z, false); top.rotation.x = -Q; top.castShadow = false;
     const label = floating(`${station.icon} ${title}`, 0.42, { background: color }); label.position.set(x, y + (i % 2) * 0.3, z - 0.9); // above the baskets, by turns higher and lower, so that they stay readable along the row
     b.group.add(label);
     zone.spots.push({ x: b.ox + x, z: b.oz + z, r: 1.45, station: station.id });

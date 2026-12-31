@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { seeded } from '../../../games/questions';
+import { COLORS, onPaper, paint, palette } from '../../../games/pictogram';
 import type { Exercise } from '../../../games/stations';
 import { picture, tiled } from '../../kit';
 
@@ -26,48 +27,20 @@ export function word(c: C, text: string, x: number, y: number, px: number, width
   c.fillText(text, x, y);
 }
 
-// ---------------------------------------------------------------- Pictograms of the exercises. One unit is the height of the figure.
-interface Pose { neck: P; hip: P; arms: [P, P][]; legs: [P, P][] }
-const both = (elbow: P, hand: P): [P, P][] => [[elbow, hand], [[-elbow[0], elbow[1]], [-hand[0], hand[1]]]];
-const POSES: Record<Exercise, [Pose, Pose]> = {
-  jack: [{ neck: [0, 0.22], hip: [0, 0.55], arms: both([0.13, 0.37], [0.15, 0.55]), legs: both([0.05, 0.77], [0.05, 0.98]) }, { neck: [0, 0.22], hip: [0, 0.55], arms: both([0.19, 0.13], [0.2, -0.06]), legs: both([0.14, 0.75], [0.24, 0.95]) }],
-  arms: [{ neck: [0, 0.22], hip: [0, 0.55], arms: both([0.14, 0.37], [0.16, 0.55]), legs: both([0.07, 0.77], [0.08, 0.98]) }, { neck: [0, 0.22], hip: [0, 0.55], arms: both([0.15, 0.08], [0.11, -0.12]), legs: both([0.07, 0.77], [0.08, 0.98]) }],
-  squat: [{ neck: [0, 0.22], hip: [0, 0.55], arms: [[[0.14, 0.29], [0.3, 0.27]]], legs: [[[0.02, 0.77], [0, 0.98]]] }, { neck: [0.03, 0.43], hip: [-0.17, 0.72], arms: [[[0.18, 0.47], [0.34, 0.45]]], legs: [[[0.13, 0.75], [0, 0.98]]] }],
-  knee: [{ neck: [0.01, 0.22], hip: [0, 0.55], arms: [[[-0.13, 0.35], [-0.06, 0.5]], [[0.12, 0.35], [0.24, 0.24]]], legs: [[[0, 0.77], [-0.02, 0.98]], [[0.2, 0.5], [0.19, 0.72]]] }, { neck: [0.01, 0.22], hip: [0, 0.55], arms: [[[0.13, 0.37], [0.26, 0.3]], [[-0.13, 0.34], [-0.13, 0.17]]], legs: [[[0.21, 0.53], [0.17, 0.75]], [[-0.02, 0.77], [-0.05, 0.98]]] }],
-};
-export function figure(c: C, pose: Pose, x: number, y: number, h: number, front: string, back = front): void {
-  const at = ([px, py]: P): P => [x + px * h, y + py * h], limb = (points: P[], width: number, color: string) => { c.strokeStyle = color; c.lineWidth = width * h; c.lineCap = c.lineJoin = 'round'; c.beginPath(); points.map(at).forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...p)); c.stroke(); };
-  const { neck, hip, arms, legs } = pose, one = arms.length === 1;
-  legs.forEach((leg, i) => limb([hip, ...leg], 0.085, i || one ? front : back));
-  if (Math.abs(neck[0] - hip[0]) < 0.05 && legs.length === 2 && legs[0]![1][0] === -legs[1]![1][0]) { limb([[-0.06, neck[1] + 0.045], [0.06, neck[1] + 0.045], [0.03, hip[1]], [-0.03, hip[1]], [-0.06, neck[1] + 0.045]], 0.1, front); }
-  else limb([[neck[0], neck[1] + 0.05], hip], 0.15, front);
-  arms.forEach((arm, i) => limb([[neck[0] + Math.sign(arm[0][0]) * (legs.length === 2 && legs[0]![1][0] === -legs[1]![1][0] ? 0.08 : 0), neck[1] + 0.04], ...arm], 0.068, i || one ? front : back));
-  c.fillStyle = front; c.beginPath(); c.arc(...at([neck[0] + 0.01, neck[1] - 0.115]), 0.088 * h, 0, 7); c.fill();
+// ---------------------------------------------------------------- Exercises
+/** Mat with the pictogram of the exercise. It is read from the side of the hall. */
+export function matPicture(c: C, w: number, h: number, exercise: Exercise, title: string): void {
+  const [color, dark] = COLORS[exercise], edge = w * 0.05;
+  c.fillStyle = dark; c.fillRect(0, 0, w, h); c.fillStyle = color; c.fillRect(edge, edge, w - 2 * edge, h - 2 * edge);
+  paint(c, exercise, w * 0.075, h * 0.2, w * 0.85, h * 0.5, palette(color, '#ffffff', '#ffffff', '#ffd34d'));
+  c.fillStyle = '#ffffff'; word(c, title, w / 2, h * 0.82, h * 0.105, w * 0.8);
 }
-/** Two arrows that chase each other: again and again */
-function again(c: C, x: number, y: number, r: number, color: string): void {
-  c.strokeStyle = c.fillStyle = color; c.lineWidth = r * 0.3; c.lineCap = 'butt';
-  for (const a of [0, Math.PI]) {
-    c.beginPath(); c.arc(x, y, r, a + 0.35, a + 2.5); c.stroke();
-    const e = a + 2.55, ex = x + Math.cos(e) * r, ey = y + Math.sin(e) * r, tx = -Math.sin(e), ty = Math.cos(e);
-    c.beginPath(); c.moveTo(ex + tx * r * 0.6, ey + ty * r * 0.6); c.lineTo(ex + Math.cos(e) * r * 0.42, ey + Math.sin(e) * r * 0.42); c.lineTo(ex - Math.cos(e) * r * 0.42, ey - Math.sin(e) * r * 0.42); c.fill();
-  }
-}
-/** Mat with both positions of an exercise. It is read from the side of the hall. */
-export function matPicture(c: C, w: number, h: number, exercise: Exercise, title: string, color: string, dark: string): void {
-  c.fillStyle = color; c.fillRect(0, 0, w, h);
-  c.fillStyle = dark; c.fillRect(0, 0, w, h * 0.04); c.fillRect(0, h * 0.96, w, h * 0.04); c.fillRect(0, 0, h * 0.04, h); c.fillRect(w - h * 0.04, 0, h * 0.04, h);
-  const [a, b] = POSES[exercise];
-  figure(c, a, w * 0.27, h * 0.2, h * 0.52, '#ffffff', 'rgba(255,255,255,.62)'); figure(c, b, w * (exercise === 'squat' ? 0.73 : 0.72), h * 0.2, h * 0.52, '#ffffff', 'rgba(255,255,255,.62)');
-  again(c, w / 2, h * 0.12, h * 0.045, '#ffd34d');
-  c.fillStyle = '#ffffff'; word(c, title, w / 2, h * 0.84, h * 0.105, w * 0.8);
-}
-export function signPicture(c: C, w: number, h: number, exercise: Exercise, title: string, color: string): void {
-  c.fillStyle = '#fbfaf5'; c.beginPath(); c.roundRect(0, 0, w, h, w * 0.05); c.fill();
-  c.fillStyle = color; c.beginPath(); c.roundRect(w * 0.035, w * 0.035, w * 0.93, h * 0.2, w * 0.03); c.fill();
-  c.fillStyle = '#ffffff'; word(c, title, w / 2, h * 0.135, h * 0.13, w * 0.82);
-  const [a, b] = POSES[exercise], light = '#9aa6ad';
-  figure(c, a, w * 0.27, h * 0.38, h * 0.54, '#22303a', light); figure(c, b, w * 0.73, h * 0.38, h * 0.54, color, light);
+/** Board next to the mat */
+export function signPicture(c: C, w: number, h: number, exercise: Exercise, title: string): void {
+  const colors = onPaper(exercise);
+  c.fillStyle = colors.paper; c.fillRect(0, 0, w, h); c.fillStyle = colors.end; c.fillRect(0, 0, w, h * 0.17);
+  c.fillStyle = '#ffffff'; word(c, title, w / 2, h * 0.09, h * 0.125, w * 0.9);
+  paint(c, exercise, w * 0.01, h * 0.185, w * 0.98, h * 0.8, colors);
 }
 
 // ---------------------------------------------------------------- Griffin
