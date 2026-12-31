@@ -7,6 +7,7 @@ import { play, setSound, soundOn } from './audio';
 import { lang, say, t } from './i18n';
 import { ANIMS, Avatar } from './avatar';
 import { Calls } from './call';
+import { FeedbackPanel } from './feedback';
 import { firstLook, lookPicker } from './look-picker';
 import { STATIONS } from './games/stations';
 import { Videos } from './learn/videos';
@@ -14,6 +15,7 @@ import { Mascot } from './mascot';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
 import { Net, newRoomCode, roomCode } from './net';
+import { placeOf } from './place';
 import { cleanText, type Position, type Profile } from './protocol';
 import { confetti, QuestBook } from './quests/book';
 import { FEATHERS, questById, rank } from './quests/catalog';
@@ -24,6 +26,7 @@ import { skyImage } from './world/assets';
 import { CIRCLE, MASCOT, PLAN } from './world/campus';
 import { collide, inside, STEP, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
 
+declare const __VERSION__: string; // see vite.config.ts
 document.documentElement.lang = lang;
 const WALK = 3.6, RUN = 8, MEET_M = 4, WAVE_M = 14, RADIUS = 0.35;
 
@@ -64,6 +67,10 @@ const calls = new Calls({
 const panel = new GamePanel({ rounds, nameOf, get self() { return net.self; }, move: (exercise, phase) => { me.anim = Math.max(0, ANIMS.indexOf(exercise)); me.phase = phase; },
   finished: (result) => void quests.record({ t: 'game', ...result }), teamGoal: ({ ref, station, players }) => { cheer(); void quests.team(ref, station, players); } });
 const quests = new Quests(net, { load: () => load('quests'), save: (text) => save('quests', text) });
+const feedback = new FeedbackPanel({
+  show: (title, ...content) => { keys.clear(); simplePanel(title, ...content); }, close: () => closePanel(), microphone: () => calls.microphone(), quiet: (on) => calls.quiet(on),
+  place: () => placeOf(zone.id, zone.group.position.x, me, view, 1 / pace, __VERSION__),
+});
 const book = new QuestBook({ quests, show: (title, ...content) => simplePanel(title, ...content), isOpen: () => panel.isOpen });
 
 function distance(user: string): number {
@@ -112,8 +119,11 @@ function loadZone(id: ZoneId): Promise<Ready> {
 }
 /** Slow devices get a coarser picture instead of a jerky one. */
 let sharpness = 1, slowFrames = 0;
+/** Seconds per picture, averaged over the last few */
+let pace = 1 / 60;
 function adapt(dt: number): void {
   if (document.hidden || dt > 0.099) return;
+  pace += (dt - pace) * 0.05;
   slowFrames = dt > 1 / 32 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
   if (slowFrames > 45 && sharpness > 0.5) { sharpness -= 0.17; slowFrames = 0; resize(); }
 }
@@ -620,7 +630,8 @@ function texts(): void {
     el('button', { onclick: () => book.open(), 'aria-label': 'Quests' }, '📜 ', el('span', {}, 'Quests')),
     el('button', { onclick: places, 'aria-label': t('goTo') }, '🧭 ', el('span', {}, t('goTo'))),
     el('button', { onclick: () => panel.leaderboards(STATIONS.find((s) => s.level === zone.id)?.id), 'aria-label': t('boards') }, '🏆 ', el('span', {}, t('boards'))),
-    el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))));
+    el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))),
+    el('button', { onclick: () => feedback.open(), 'aria-label': 'Feedback' }, '🎙️ ', el('span', {}, 'Feedback')));
   $('tracker').addEventListener('click', () => book.open(book.pinned?.track));
   for (const [id, icon, text] of [['call-mic', '🎙', t('mic')], ['call-cam', '📷', t('cam')], ['call-end', '✕', t('hangup')]] as const) { $(id).replaceChildren(`${icon} `, el('span', {}, text)); $(id).setAttribute('aria-label', text); }
   $('call-write').setAttribute('aria-label', t('chat')); $('call-send').textContent = t('send');

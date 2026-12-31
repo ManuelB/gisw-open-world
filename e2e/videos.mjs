@@ -87,7 +87,7 @@ async function show() {
   check('somebody new is asked again', !asked.length && await frame.count() === 0);
   await page.click('#video .row button:last-child'); await stand(5); await wait(500); await stand(0.8); await wait(2000);
   check('no means no', !asked.length && await video.isHidden());
-  await page.click('#menu button:last-child'); await page.getByLabel('Lernvideos (YouTube)').check(); await page.click('#panel header button:last-child');
+  await page.click('#menu button[aria-label=Einstellungen]'); await page.getByLabel('Lernvideos (YouTube)').check(); await page.click('#panel header button:last-child');
   check('the settings turn it on again', await there());
 }
 

@@ -9,7 +9,7 @@ h1, h2, h3, p { margin: 0; }
 h1 { font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.1; text-wrap: balance; }
 h2 { font-size: 1.45rem; line-height: 1.2; }
 h3 { font-size: 1.05rem; }
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 button { border: 0; border-radius: 12px; padding: .55em 1em; min-height: 44px; background: #ffffff1f; cursor: pointer; touch-action: manipulation; }
 button:hover { background: #ffffff33; }
 button.primary { background: var(--sun); color: var(--ink); font-weight: 700; }
@@ -90,6 +90,15 @@ a { color: inherit; }
 .camera canvas { width: 100%; display: block; border-radius: 12px; background: #0000003d; aspect-ratio: 4/3; object-fit: cover; }
 .camera p { position: absolute; left: .6rem; right: .6rem; bottom: .6rem; background: #14333ae6; border-radius: 10px; padding: .3rem .8rem; text-align: center; }
 .camera b { position: absolute; right: .8rem; top: .2rem; font-size: 5rem; line-height: 1.2; color: var(--sun); text-shadow: 0 3px 14px #000c; font-variant-numeric: tabular-nums; }
+textarea { width: 100%; padding: .5em .8em; border-radius: 12px; border: 2px solid #ffffff40; background: #0000002e; resize: vertical; }
+.feedback, .feedback label { display: grid; gap: .8rem; }
+.feedback label { gap: .3rem; }
+.feedback .row { align-items: center; }
+.feedback audio { flex: 1 1 14rem; min-width: 0; }
+.feedback .record { min-height: 64px; padding: 0 1.6em; font-size: 1.2rem; font-weight: 700; }
+.feedback .clock { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+.feedback .small { justify-self: start; font-size: .92rem; }
+.level i { transition: width .1s; }
 .check { display: flex; gap: .7rem; align-items: center; min-height: 44px; }
 .check input { width: 22px; height: 22px; accent-color: var(--sun); }
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -126,6 +135,9 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: 1.4rem; }
 @media (max-width: 720px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
   .board { border-width: 6px; }
+  /* Five buttons have to fit next to the name of the place. */
+  #menu { gap: .3rem; }
+  #menu button { width: 44px; min-height: 44px; padding: 0; }
   #menu button span { display: none; }
   #map { width: 110px; height: 110px; bottom: auto; top: 6.6rem; }
   #help { bottom: 1.6rem; font-size: .78rem; width: 94%; }

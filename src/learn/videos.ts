@@ -74,7 +74,7 @@ export class Videos {
 
   private show(): void {
     this.frame?.remove(); this.frame = null; this.playing = false;
-    hush(false);
+    hush('video', false);
     this.box.hidden = this.line.hidden = !this.shown;
     if (!this.shown) { this.box.replaceChildren(); return; }
     const { thing } = this.shown, name = say(...thing.name), close = el('button', { 'aria-label': say('Video schließen', 'Close the video'), onclick: () => this.close() }, '✕');
@@ -91,7 +91,7 @@ export class Videos {
       el('header', {}, el('strong', {}, name), ...(languages.length > 1 ? languages.map((l) => el('button', { 'aria-label': FULL[l], title: FULL[l], 'aria-pressed': String(l === now), onclick: () => { this.language = l; this.show(); this.onClose(); } }, FLAGS[l])) : []), close),
       el('div', { class: 'player' }, this.frame = this.player(id, now)),
       el('p', { class: 'dim', title: video.title }, el('span', {}, video.title), el('span', {}, video.channel), el('span', {}, `${clock(video.seconds)}${languages.length < 2 ? ` · ${now === 'de' ? say('nur auf Deutsch', 'only in German') : say('nur auf Englisch', 'only in English')}` : ''}`)));
-    hush(!this.calling);
+    hush('video', !this.calling);
   }
 
   private player(id: string, language: Lang): HTMLIFrameElement {
@@ -120,6 +120,6 @@ export class Videos {
   private end(text: string): void {
     this.frame?.parentElement?.replaceChildren(el('div', {}, text && el('p', {}, text), el('button', { class: 'primary', onclick: () => { this.show(); this.onClose(); } }, `↻ ${say('Noch einmal', 'Once again')}`)));
     this.frame = null;
-    hush(false);
+    hush('video', false);
   }
 }
