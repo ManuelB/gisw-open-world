@@ -23,6 +23,21 @@ export const SHOE_COLORS = ['#f4f2ec', '#d5342f', '#2c6fc0', '#2f9160', '#f2bb2e
 export const BAGS: [string, string][] = [['#2561ad', '#f4b72c'], ['#cf3a34', '#2b3f63'], ['#2f8a63', '#e9e0c4'], ['#6f4a9c', '#ef8fb4'], ['#2c3440', '#e8642c'], ['#e9a62a', '#2a6f8e']];
 export const EXTRAS = ['none', 'round', 'square', 'freckles', 'plaster'] as const;
 
+/** What the picker calls them, German and English in the order of the lists above */
+export const NAMES = {
+  hair: ['Kurz|Short', 'Wuschelig|Tousled', 'Ganz kurz|Very short', 'Locken|Curls', 'Afro|Afro', 'Locs|Locs', 'Bob|Bob', 'Lang|Long', 'Zopf|Ponytail', 'Zwei Zöpfe|Two braids', 'Dutt|Bun', 'Zwei Dutts|Two puffs', 'Kopftuch|Headscarf'],
+  hairColor: ['Schwarz|Black', 'Dunkelbraun|Dark brown', 'Braun|Brown', 'Kastanie|Chestnut', 'Hellbraun|Light brown', 'Blond|Blond', 'Hellblond|Light blond', 'Rot|Red', 'Dunkelrot|Dark red', 'Türkis|Teal'],
+  scarfColor: ['Nachtblau|Midnight blue', 'Weinrot|Burgundy', 'Petrol|Teal', 'Karamell|Caramel', 'Grau|Grey', 'Sand|Sand', 'Creme|Cream', 'Rost|Rust', 'Lila|Purple', 'Blau|Blue'],
+  top: ['Sport\u00adtrikot|Sports shirt', 'T-Shirt|T-shirt', 'T-Shirt mit Stern|Star T-shirt', 'Ringel\u00adshirt|Striped shirt', 'Shirt mit Blitz|Lightning shirt', 'Pullover|Jumper', 'Kapuzen\u00adpulli|Hoodie', 'Pulli mit Streifen|Striped hoodie', 'Pulli mit Herz|Heart hoodie', 'Jacke|Jacket'],
+  topColor: ['Rot|Red', 'Gelb|Yellow', 'Blau|Blue', 'Dunkelblau|Navy', 'Grün|Green', 'Türkis|Teal', 'Lila|Purple', 'Rosa|Pink', 'Orange|Orange', 'Creme|Cream'],
+  low: ['Jeans|Jeans', 'Jogging\u00adhose|Joggers', 'Kurze Hose|Shorts', 'Rock|Skirt'],
+  lowColor: ['Jeansblau|Denim blue', 'Dunkelblau|Navy', 'Schwarz|Black', 'Beige|Beige', 'Olivgrün|Olive', 'Grau|Grey', 'Weinrot|Burgundy', 'Koralle|Coral'],
+  shoes: ['Weiß|White', 'Rot|Red', 'Blau|Blue', 'Grün|Green', 'Gelb|Yellow', 'Schwarz|Black'],
+  bag: ['Blau|Blue', 'Rot|Red', 'Grün|Green', 'Lila|Purple', 'Schwarz|Black', 'Gelb|Yellow'],
+  extra: ['Ohne Extra|No extra', 'Runde Brille|Round glasses', 'Eckige Brille|Square glasses', 'Sommer\u00adsprossen|Freckles', 'Pflaster|Plaster'],
+  eyes: ['Braun|Brown', 'Haselnuss|Hazel', 'Grün|Green', 'Blau|Blue'],
+} as const;
+
 export interface Look { skin: number; hair: number; hairColor: number; top: number; topColor: number; low: number; lowColor: number; shoes: number; extra: number; bag: number; eyes: number }
 /** Sizes of the lists. Their product is LOOK_COUNT in limits.ts. */
 export const SIZES: Look = {

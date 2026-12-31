@@ -35,18 +35,26 @@ export class Avatar {
   private waited = 0;
   private readonly order = turn++;
 
-  constructor(look: number, name: string) {
-    if (rig) this.build(rig, look);
-    else {
-      this.group.add((this.standIn = standIn(look)));
-      const retry = () => { if (!this.gone) loadPupils().then((r) => { if (!this.gone) this.build(r, look); }, () => setTimeout(retry, 4000)); };
+  constructor(private look: number, name: string) {
+    this.wear(look);
+    if (!rig) {
+      const retry = () => { if (!this.gone) loadPupils().then((r) => { if (!this.gone) this.build(r); }, () => setTimeout(retry, 4000)); };
       retry();
     }
     this.rename(name);
   }
-  private build(from: Rig, look: number): void {
+  /** Changes clothes without stopping what the character is doing */
+  wear(look: number): void {
+    this.look = look;
+    if (this.standIn) this.group.remove(this.standIn);
+    this.standIn = null;
+    if (this.body) { for (const shape of this.body.shapes) shape.dispose(); this.body.shapes = dress(rig!.all, look); this.body.mesh.geometry = this.body.shapes[0]; }
+    else if (rig) this.build(rig);
+    else this.group.add((this.standIn = standIn(look)));
+  }
+  private build(from: Rig): void {
     if (this.standIn) { this.group.remove(this.standIn); this.standIn = null; }
-    const motion = new Motion(from), shapes = dress(from.all, look), mesh = new THREE.SkinnedMesh(shapes[0], fabric());
+    const motion = new Motion(from), shapes = dress(from.all, this.look), mesh = new THREE.SkinnedMesh(shapes[0], fabric());
     // The bones live outside of the scene, in the space of the character, so that nobody has to move them when nothing moves.
     mesh.bindMode = THREE.DetachedBindMode;
     mesh.bind(new THREE.Skeleton(motion.bones, from.all.bones.map((b) => new THREE.Matrix4().makeTranslation(-b.world.x, -b.world.y, -b.world.z))), new THREE.Matrix4());
