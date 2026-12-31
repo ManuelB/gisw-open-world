@@ -31,6 +31,8 @@ export class Calls {
   private readonly since = new Map<string, number>();
   private readonly tiles = new Map<string, HTMLElement>();
   private readonly streams = new Map<string, MediaStream>();
+  /** Who gets our picture and sound */
+  private readonly given = new Set<string>();
   private media: MediaStream | null = null;
   /** What the player has chosen for this meeting. It is forgotten as soon as they are alone. */
   private choice: boolean | null = null;
@@ -67,7 +69,7 @@ export class Calls {
     if (found.length === 0) this.choice = null;
     const here = this.wanted ? found.filter((user) => this.mine.has(user) || now - this.since.get(user)! >= DWELL_MS) : [];
     for (const user of [...this.mine]) if (!here.includes(user)) this.say(user, false);
-    if (here.length && !this.awake) void this.wake();
+    if (here.length && (!this.awake || (!this.media && !this.refused && this.useful(here)))) void this.wake(here);
     if (this.awake && !this.opening) for (const user of here) if (!this.mine.has(user)) this.say(user, true);
     for (const user of this.links) { const p = others.get(user), video = this.tiles.get(user)?.querySelector('video'); if (p && video) video.volume = Math.min(1, Math.max(0.35, 1.3 - Math.hypot(p.x - this.ctx.me.x, p.z - this.ctx.me.z) / 10)); }
     if (this.active || here.length) this.aloneSince = now;
@@ -91,6 +93,8 @@ export class Calls {
     this.streams.set(user, stream);
     if (this.links.has(user)) this.tile(user);
   }
+  /** Now they can also be seen and heard. */
+  direct(user: string): void { if (this.mine.has(user)) this.ctx.net.call({ t: 'here', on: true }, user); this.give(); }
   /** They have closed the game */
   left(user: string): void { this.mine.delete(user); this.theirs.delete(user); this.since.delete(user); this.settle(user); this.streams.delete(user); }
   /** We have blocked them */
@@ -107,11 +111,13 @@ export class Calls {
     if (on) {
       if (!this.active) { play('good'); track('talk'); this.tile(''); this.buttons(); }
       this.links.add(user);
-      if (this.media) this.ctx.net.addStream(this.media, user);
+      this.give();
       this.tile(user);
+      if (!this.ctx.net.direct(user)) { toast(t('noVideo', this.ctx.nameOf(user))); $('call').classList.add('writing'); }
     } else {
       this.links.delete(user);
-      if (this.media) this.ctx.net.removeStream(this.media, user);
+      if (this.media && this.given.has(user)) this.ctx.net.removeStream(this.media, user);
+      this.given.delete(user);
       this.streams.delete(user);
       this.tiles.get(user)?.remove();
       this.tiles.delete(user);
@@ -122,10 +128,15 @@ export class Calls {
 
   // ------------------------------------------------------------- Camera and microphone
 
+  private give(): void {
+    if (this.media) for (const user of this.links) if (!this.given.has(user) && this.ctx.net.direct(user)) { this.given.add(user); this.ctx.net.addStream(this.media, user); }
+  }
+  /** Through the relays only text gets across, so the camera can stay off. */
+  private useful(here: string[]): boolean { return (wants('audio') || wants('video')) && here.some((user) => this.ctx.net.direct(user)); }
   /** Only the browser asks for permission, and only at the first meeting. Whoever refuses can still read, write and listen. */
-  private async wake(): Promise<void> {
+  private async wake(here: string[]): Promise<void> {
     if (this.opening) return;
-    if (!this.media && !this.refused && (wants('audio') || wants('video'))) await this.open();
+    if (!this.media && !this.refused && this.useful(here)) { await this.open(); this.give(); }
     for (const track_ of this.media?.getTracks() ?? []) track_.enabled = wants(track_.kind as Kind);
     this.awake = true;
     this.aloneSince = performance.now();
@@ -166,7 +177,8 @@ export class Calls {
       await this.open();
       if (!this.media) this.media = old;
       else {
-        for (const user of this.links) { if (old) this.ctx.net.removeStream(old, user); this.ctx.net.addStream(this.media, user); }
+        if (old) for (const user of this.given) this.ctx.net.removeStream(old, user);
+        this.given.clear(); this.give();
         old?.getTracks().forEach((x) => x.stop());
       }
       if (this.active) this.tile('');
