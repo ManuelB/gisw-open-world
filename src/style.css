@@ -187,6 +187,7 @@ select, input[type=time] { font: inherit; min-height: 44px; padding: .4em .7em; 
 #start .consent { font-size: .7rem; line-height: 1.35; color: var(--chalk-dim); }
 #start .consent details { font-size: inherit; margin-top: .2rem; }
 .film { width: 100%; max-height: 62vh; border-radius: 12px; background: #000; display: block; }
+.film + .row { align-items: center; gap: .5rem 1rem; }
 .confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 60; }
 .confetti i { position: absolute; top: -5vh; width: 11px; height: 17px; border-radius: 2px; animation: fall 3.2s ease-in forwards; }
 @keyframes fall { to { transform: translate(var(--drift), 115vh) rotate(var(--turn)); } }

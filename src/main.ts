@@ -526,6 +526,8 @@ function simplePanel(title: string, ...content: (Node | string | false | null)[]
 function places(): void {
   simplePanel(`🧭 ${t('goTo')}`, el('div', { class: 'modes' }, ...ZONES.map((id, i) => el('button', { onclick: () => { closePanel(); if (id !== zone.id || id === 'campus') void travel(id); } }, el('strong', {}, `${['🌳', '🦓', '📚', '🧪', '🏐', '🎭'][i]} ${t(`zone_${id}`)}`)))));
 }
+/** The same film on YouTube, to pass it on. Only a link: nothing is loaded from there before somebody opens it. A new film is a new address. */
+const FILM = 'https://youtu.be/jpDuydM1VIw';
 /** The film that explains the game. After the first consent it is offered by itself, later it is in the settings. */
 function film(first = false): void {
   if (first && load('film')) return;
@@ -533,7 +535,8 @@ function film(first = false): void {
   const source = `video/gisw-open-world-${lang}`, video = el('video', { class: 'film', controls: true, playsInline: true, preload: 'none', poster: `${source}.jpg`, src: `${source}.mp4` },
     el('track', { kind: 'captions', src: `${source}.vtt`, srclang: lang, label: say('Untertitel', 'Captions'), default: true }));
   video.addEventListener('play', () => track('film'), { once: true });
-  simplePanel(`🎬 ${say('So geht’s', 'How it works')}`, video, el('div', { class: 'row' }, el('button', { class: 'primary', onclick: closePanel }, say(first ? 'Überspringen und losspielen' : 'Weiterspielen', first ? 'Skip and play' : 'Keep playing'))));
+  simplePanel(`🎬 ${say('So geht’s', 'How it works')}`, video, el('div', { class: 'row' }, el('button', { class: 'primary', onclick: closePanel }, say(first ? 'Überspringen und losspielen' : 'Weiterspielen', first ? 'Skip and play' : 'Keep playing')),
+    el('a', { href: FILM, target: '_blank', rel: 'noopener noreferrer', onclick: () => video.pause() }, say('Auf YouTube ansehen', 'Watch on YouTube (in German)'))));
 }
 function settings(): void {
   const toggle = (text: string, on: boolean, change: (value: boolean) => void) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, onchange: (event: Event) => change((event.target as HTMLInputElement).checked) }), text);
