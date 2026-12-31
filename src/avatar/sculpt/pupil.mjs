@@ -208,10 +208,11 @@ const hairW = ({ swing: s, locks, cape }) => (p) => {
 // ---------------------------------------------------------------- Face and extras
 const brows = twin(lock([[0.036, 1.341, 0.2], [0.069, 1.3465, 0.2], [0.104, 1.329, 0.2]].map(([x, y]) => add(hit(face, [x, y, 0.4], [0, 0, -1]), [0, 0, 1], 0.001)), (t) => 0.0058 * (0.55 + 0.75 * sin(PI * (0.12 + 0.75 * t))), () => 0.0042, () => [0, 0, 1], 10));
 const eyeAt = [0.0655, 1.263, 0.16], eyeOut = unit([0.3, -0.02, 1]);
-const lens = (f) => twin(turned(f, eyeAt, 0, 0.2, 0));
-const temples = twin(lock([[0.112, 1.272, 0.168], [0.158, 1.272, 0.12], [0.178, 1.27, 0.02], [0.176, 1.255, -0.03]], () => 0.0038, () => 0.0038, () => [1, 0, 0], 12)), bridge = lock([[-0.03, 1.268, 0.186], [0, 1.277, 0.19], [0.03, 1.268, 0.186]], () => 0.0036, () => 0.0036, () => [0, 0, 1], 8);
-const roundLens = (x, y, z) => { const q = hypot(x - 0.0675, y - 1.262) - 0.0455; return hypot(q, z - 0.183) - 0.0046; };
-const squareLens = (x, y, z) => { const a = abs(x - 0.0675) - 0.026, b = abs(y - 1.262) - 0.018, q = hypot(max(a, 0), max(b, 0)) + Math.min(max(a, b), 0) - 0.021; return hypot(q, z - 0.183) - 0.0056; };
+/** The glasses are bent around the face a little. */
+const bent = (x, z) => z - 0.1845 + 0.27 * max(0, abs(x) - 0.024);
+const temples = twin(lock([[0.111, 1.272, 0.159], [0.15, 1.273, 0.115], [0.1755, 1.271, 0.03], [0.176, 1.255, -0.03]], () => 0.0058, () => 0.0046, () => [1, 0, 0], 12)), bridge = lock([[-0.03, 1.268, 0.186], [0, 1.277, 0.19], [0.03, 1.268, 0.186]], () => 0.0036, () => 0.0036, () => [0, 0, 1], 8);
+const roundLens = (x, y, z) => { const q = hypot(x - 0.0675, y - 1.262) - 0.0455; return hypot(q, bent(x, z)) - 0.0048; };
+const squareLens = (x, y, z) => { const a = abs(x - 0.0675) - 0.026, b = abs(y - 1.262) - 0.018, q = hypot(max(a, 0), max(b, 0)) + Math.min(max(a, b), 0) - 0.021; return hypot(q, bent(x, z)) - 0.0056; };
 
 const mirrorUv = (list) => [list[0], { ...list[0], points: list[0].points.map(([x, y, z]) => [-x, y, z]), normals: list[0].normals.map(([x, y, z]) => [-x, y, z]), index: [...list[0].index].reverse() }];
 const plainUv = (s, t) => [s, t];

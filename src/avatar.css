@@ -24,3 +24,13 @@
   .looks canvas { height: 11.5rem; }
   .looks-dots { gap: .34rem; }
 }
+.looks-dots + .looks-dots { border-top: 1px solid #ffffff38; padding-top: .55rem; }
+@media (max-width: 720px) {
+  .looks-dots { gap: 4px; }
+  .looks-dots button { width: 30px; height: 30px; }
+}
+@media (max-width: 380px) {
+  .looks-body { grid-template-columns: 6.2rem minmax(0, 1fr); gap: .55rem; }
+  .looks-shape { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: .2rem; }
+  .looks-shape strong { font-size: .84rem; }
+}
