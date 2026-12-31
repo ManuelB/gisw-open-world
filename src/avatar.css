@@ -1,0 +1,36 @@
+/* Choosing what the character looks like, on the start screen */
+.looks { display: grid; gap: .5rem; }
+.looks-tabs { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 1fr); gap: .35rem; }
+.looks-tabs > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; }
+.looks-tabs button { padding: 0; font-size: 1.45rem; line-height: 1; }
+.looks-tabs [aria-selected=true] { background: var(--sun); }
+.looks-tabs .looks-dice { background: var(--brick); }
+.looks-tabs .looks-dice:hover { background: #db4d3b; }
+.looks-tabs .looks-dice:active { transform: rotate(18deg); }
+.looks-body { display: grid; grid-template-columns: 7.4rem minmax(0, 1fr); gap: .7rem; align-items: center; }
+.looks canvas { width: 100%; height: 10.4rem; border-radius: 14px; background: radial-gradient(circle at 50% 38%, #6fb0b5, #2c626c 72%); cursor: grab; touch-action: pan-y; }
+.looks canvas:active { cursor: grabbing; }
+.looks-options { display: grid; gap: .55rem; align-content: center; }
+.looks-shape { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: .3rem; text-align: center; background: #0000002e; border-radius: 12px; }
+.looks-shape button { padding: 0; font-size: 1rem; }
+.looks-shape strong { font-size: .95rem; line-height: 1.15; overflow-wrap: break-word; hyphens: manual; }
+.looks-dots { display: flex; flex-wrap: wrap; gap: .3rem; }
+.looks-dots button { width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 50%; background: var(--dot); border: 2px solid #ffffff73; }
+.looks-dots button:hover { background: var(--dot); border-color: #fff; }
+.looks-dots [aria-checked=true] { border-color: var(--slate); box-shadow: 0 0 0 3px var(--sun); }
+.looks :focus-visible { outline-offset: 3px; }
+@media (min-width: 721px) {
+  .looks-body { grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; }
+  .looks canvas { height: 11.5rem; }
+  .looks-dots { gap: .34rem; }
+}
+.looks-dots + .looks-dots { border-top: 1px solid #ffffff38; padding-top: .55rem; }
+@media (max-width: 720px) {
+  .looks-dots { gap: 4px; }
+  .looks-dots button { width: 30px; height: 30px; }
+}
+@media (max-width: 380px) {
+  .looks-body { grid-template-columns: 6.2rem minmax(0, 1fr); gap: .55rem; }
+  .looks-shape { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: .2rem; }
+  .looks-shape strong { font-size: .84rem; }
+}

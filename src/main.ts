@@ -8,6 +8,7 @@ import { lang, say, t } from './i18n';
 import { ANIMS, Avatar } from './avatar';
 import { Calls } from './call';
 import { firstLook, lookPicker } from './look-picker';
+import { Mascot } from './mascot';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
 import { Net, newRoomCode, roomCode } from './net';
@@ -21,7 +22,7 @@ import { CIRCLE, PLAN } from './world/campus';
 import { collide, inside, STEP, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
 
 document.documentElement.lang = lang;
-const WALK = 4.2, RUN = 8.5, MEET_M = 4, WAVE_M = 14, RADIUS = 0.35;
+const WALK = 3.6, RUN = 8, MEET_M = 4, WAVE_M = 14, RADIUS = 0.35;
 
 interface Other { avatar: Avatar; profile: Profile; at: Position | null; x: number; y: number; z: number; yaw: number; waveUntil: number; stars: number }
 
@@ -40,7 +41,8 @@ const PLACES: Record<ZoneId, () => Promise<{ build(): Promise<Zone> }>> = {
 const net = new Net();
 const rounds = new Rounds(net);
 const others = new Map<string, Other>();
-const me = { x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0 };
+const me = { x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0, cheerUntil: 0 };
+const cheer = () => { me.cheerUntil = performance.now() + 2200; };
 const view = { yaw: 0, pitch: 0.22, distance: 5.2 };
 let started = false, dnd = load('dnd') === 'on';
 
@@ -56,7 +58,7 @@ const calls = new Calls({
   auto: () => !dnd && (PUBLIC_TALK || !!roomCode()) && !document.querySelector('#panel:not([hidden]) .film'),
 });
 const panel = new GamePanel({ rounds, nameOf, get self() { return net.self; }, move: (exercise, phase) => { me.anim = Math.max(0, ANIMS.indexOf(exercise)); me.phase = phase; },
-  finished: (result) => void quests.record({ t: 'game', ...result }), teamGoal: ({ ref, station, players }) => void quests.team(ref, station, players) });
+  finished: (result) => void quests.record({ t: 'game', ...result }), teamGoal: ({ ref, station, players }) => { cheer(); void quests.team(ref, station, players); } });
 const quests = new Quests(net, { load: () => load('quests'), save: (text) => save('quests', text) });
 const book = new QuestBook({ quests, show: (title, ...content) => simplePanel(title, ...content), isOpen: () => panel.isOpen });
 
@@ -82,6 +84,8 @@ async function setup(): Promise<void> {
   resize();
   addEventListener('resize', resize);
   const campus = (await loadZone('campus')).zone;
+  campus.group.add(greif.group);
+  campus.spots.push({ x: greif.at.x, z: greif.at.z, r: 2.6, talk: true });
   await enter(campus, campus.spawn);
 }
 
@@ -187,6 +191,7 @@ function lookForFeathers(): void {
     if (!mesh.visible || Math.hypot(x - me.x, z - me.z) > 1.3 || Math.abs(y - me.y - 0.8) > 1.6) continue;
     mesh.visible = false;
     play('good');
+    cheer();
     void quests.record({ t: 'find', id }).then((reason) => { if (!reason) toast(`🪶 ${say('Du hast eine goldene Feder gefunden!', 'You found a golden feather!')} ${quests.state.count.get('feathers-all')} / ${FEATHERS}`); });
   }
 }
@@ -208,10 +213,23 @@ function tracker(): void {
   line.hidden = !q || quests.state.done.has(q.id);
   if (q) line.textContent = `📌 ${q.icon} ${q.title}: ${quests.state.count.get(q.id) ?? 0} / ${q.goal}`;
 }
+/** The little griffin of the quests. It stands where everybody arrives, turns to whoever comes close and explains the quest book. */
+const greif = Object.assign(new Mascot(), { at: { x: -46.6, z: -18.6, yaw: 0.9 }, joy: 0 });
+function greet(dt: number): void {
+  if (zone.id !== 'campus') return;
+  const { at, group } = greif, dx = me.x - at.x, dz = me.z - at.z, near_ = Math.hypot(dx, dz) < 7;
+  greif.joy = Math.max(0, greif.joy - dt);
+  group.position.set(at.x, zone.ground?.(at.x, at.z) ?? 0, at.z);
+  group.rotation.y = turn(group.rotation.y, near_ ? Math.atan2(dx, dz) : at.yaw, 1 - Math.exp(-dt * 4));
+  greif.anim = greif.joy ? 'cheer' : Math.hypot(dx, dz) < 2.6 ? 'talk' : 'idle';
+  greif.update(dt);
+}
 quests.onChange = tracker;
 quests.onDone = (quest) => {
   play('win');
   confetti();
+  cheer();
+  greif.joy = 4;
   toast(`⭐ ${say('Quest geschafft:', 'Quest complete:')} ${quest.title}`);
   if (quest.track === 'story') track('quest_done', { quest: quest.id }); // what players do in real life stays on their device
   if (quest.think && quest.track === 'story') setTimeout(() => { if (!panel.isOpen) book.think(quest); }, 2500);
@@ -365,7 +383,7 @@ function frame(now: number): void {
   for (const [user, other] of others) if (distance(user) < Infinity) here.push(other.avatar.group.position);
   zone.update?.(dt, now / 1000, here);
   for (const find of zone.finds) find.mesh.rotation.y += dt * 1.6;
-  const waving = now < me.waveUntil, anim = waving ? ANIMS.indexOf('wave') : me.anim;
+  const anim = now < me.waveUntil ? ANIMS.indexOf('wave') : now < me.cheerUntil && !me.anim ? ANIMS.indexOf('cheer') : me.anim;
   me.avatar!.group.position.set(me.x, me.y, me.z);
   me.avatar!.group.rotation.y = me.yaw;
   me.avatar!.anim = ANIMS[anim]!;
@@ -385,6 +403,7 @@ function frame(now: number): void {
     avatar.phase += (at.phase - avatar.phase) * Math.min(1, dt * 14);
     avatar.update(dt, far ? 0 : Math.hypot(other.x - px, other.z - pz) / dt);
   }
+  greet(dt);
   placeCamera();
   const free = (globalThis as { game?: { eye?: { from: [number, number, number]; to: [number, number, number]; me?: boolean } | null } }).game?.eye; // only in tests
   // In a corner the camera ends up right behind the head, which would then fill the picture.
