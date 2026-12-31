@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { seeded } from '../../games/questions';
 import { STATIONS } from '../../games/stations';
-import { t } from '../../i18n';
+import { say, t } from '../../i18n';
 import { model, place, scatter, surface, type Model } from '../assets';
 import { Builder, floating, picture, type Zone } from '../kit';
 import { bubbles, fish, flames, helix, plasma, solids, type Tick } from './ober/life';
@@ -187,10 +187,10 @@ export async function build(): Promise<Zone> {
 
   b.bake();
   b.group.add(...w.meshes(m));
-  const label = floating(t('leave'), 0.34, { background: '#2f7a4d' }); label.position.set(0, 3.0, SOUTH - 0.95); b.group.add(label);
+  const label = floating(say('Zur Aula', 'To the hall'), 0.34, { background: '#2f7a4d' }); label.position.set(0, 3.0, SOUTH - 0.95); b.group.add(label);
   const zone: Zone = {
     id: 'ober', group: b.group, bounds: { x0: b.ox + WEST, x1: b.ox + EAST, z0: NORTH, z1: SOUTH }, height: H, boxes: b.boxes, walls: [], posts,
-    spots: [{ x: b.ox, z: SOUTH - 0.7, r: 1.1, to: 'campus' }], spawn: { x: b.ox, z: SOUTH - 1.8, yaw: Math.PI }, finds: b.finds,
+    spots: [{ x: b.ox, z: SOUTH - 0.7, r: 1.1, to: 'aula' }], spawn: { x: b.ox, z: SOUTH - 1.8, yaw: Math.PI }, finds: b.finds,
     light: { env: 'school_hall', envIntensity: 0.42, sky: 0.8, sun: 5, sunFrom: [80, 46, 22], exposure: 0.95, background: '#14333a' },
     ground: (x, z) => ground(x - b.ox, z),
     update: (dt, seconds) => { for (const tick of live) tick(dt, seconds); },

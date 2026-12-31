@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { t } from '../i18n';
+import { say, t } from '../i18n';
 import { around, elementary, gym, hall, kindergarten, lawns, science } from './campus/buildings';
 import { Signs } from './campus/facade';
 import { feathers, oddities } from './campus/finds';
@@ -7,17 +7,17 @@ import { plantBeds, plantTrees, type Low } from './campus/garden';
 import { ground, type Shade } from './campus/ground';
 import { animals, fallingLeaves, flags, geese, swings } from './campus/life';
 import { looks } from './campus/looks';
-import { mainBuilding, railings } from './campus/main-building';
+import { COLUMNS, mainBuilding, railings } from './campus/main-building';
 import { Mold } from './campus/mold';
-import { DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_WALL, NEIGHBOUR, PLANT, SCIENCE_WALL, TOWER_CORE, TOWER_FROM, TOWER_R, TOWERS, towerPoint, UPPER_WALL } from './campus/plan';
+import { MASCOT, DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_WALL, NEIGHBOUR, PLANT, SCIENCE_WALL, TOWER, towerArc, TOWERS, towerPoint, UPPER_WALL } from './campus/plan';
 import { playgrounds } from './campus/play';
 import { Relief } from './campus/relief';
-import { floors, lanes, site, type Site, type Solid, sports } from './campus/site';
+import { floors, lanes, site, type Site, type Solid, sports, traffic } from './campus/site';
 import { sky } from './campus/sky';
 import { forest, leafMaterial, plant, plants, SPECIES, wind } from './campus/trees';
 import { Builder, floating, type Point, type Zone } from './kit';
 
-export { CIRCLE, outward, PLAN, type Way } from './campus/plan';
+export { CIRCLE, MASCOT, outward, PLAN, type Way } from './campus/plan';
 
 const asset = (name: string) => `${import.meta.env.BASE_URL}assets/campus/${name}`;
 const SUN: [number, number, number] = [-62, 70, 66];
@@ -43,7 +43,11 @@ export async function build(): Promise<Zone> {
 
   zone.walls.push(UPPER_WALL, SCIENCE_WALL, GYM_WALL, HALL, ELEMENTARY, KIGA_WALL, PLANT, NEIGHBOUR);
   for (const line of railings()) solid.fence(line);
-  TOWERS.forEach((tower, i) => { solid.post(tower.x, tower.z, TOWER_CORE); solid.fence(Array.from({ length: 13 }, (_, k) => towerPoint(i, i ? TOWER_FROM + ((Math.PI - TOWER_FROM) * k) / 12 : (Math.PI * k) / 12, TOWER_R + 0.08))); });
+  TOWERS.forEach((_, i) => {
+    const { arm, spine, out, foot } = TOWER, p = (a: number, b: number) => towerPoint(i, a, b);
+    solid.fence([p(-out - 0.1, foot), ...towerArc(i, out + 0.1), p(out + 0.1, -0.12)]);
+    solid.fence([p(-spine, 0), p(spine, 0), p(spine, arm), p(-spine, arm)], true); solid.post(...p(0, arm + 0.12), 0.24);
+  });
 
   const trees = plantTrees(R), beds = plantBeds(R), { x0, x1, z0, z1 } = zone.bounds;
   for (const tree of trees) if (tree.x > x0 && tree.x < x1 && tree.z > z0 && tree.z < z1) solid.post(tree.x, tree.z, SPECIES[tree.kind].stem * tree.size + 0.12);
@@ -55,12 +59,15 @@ export async function build(): Promise<Zone> {
 
   const m = new Mold(), s: Site = { m, L, R, signs, solid };
   mainBuilding(m, L, R, signs); m.pour(b.group);
+  for (const [x, z] of COLUMNS) solid.post(x, z, 0.26);
+  solid.post(MASCOT.x, MASCOT.z, 0.38);
   await pause();
   science(m, L, R); gym(m, L, R, signs); hall(m, L, R); m.pour(b.group);
   elementary(m, L, R, signs); kindergarten(m, L, R, signs); around(m, L, R); lawns(m, G.near); m.pour(b.group);
   await pause();
   floors(s, G.near); site(s); sports(s); lanes(s); m.pour(b.group);
   playgrounds(s); oddities(s); m.pour(b.group);
+  traffic(s); m.pour(b.group, { cast: (material) => material === L.metal });
   feathers(b, (x, z) => R.floor(x, z));
 
   const wood = forest(trees, distant, touch), leaf = leafMaterial();
@@ -69,10 +76,10 @@ export async function build(): Promise<Zone> {
   low('hedge', beds.hedge); low('bush', beds.bush); low('reed', beds.reed); low('flowers', beds.flowers);
 
   for (const { to, x, z, y, yaw, color } of DOORS) {
-    const nx = Math.sin(yaw), nz = Math.cos(yaw), label = floating(t(`zone_${to}`), 0.85, { background: color });
+    const nx = Math.sin(yaw), nz = Math.cos(yaw), label = floating(to === 'aula' ? say('Haupteingang', 'Main entrance') : t(`zone_${to}`), 0.85, { background: color });
     label.position.set(x + nx * 1.6, y + 5.4, z + nz * 1.6);
     b.group.add(label);
-    zone.spots.push({ x: x + nx * 1.6, z: z + nz * 1.6, r: 2.4, to });
+    zone.spots.push({ x: x + nx * 1.6, z: z + nz * 1.6, r: 2.4, to, yaw });
   }
 
   const calm = swings(L, R), alive = animals(L, R, trees.filter((s) => s.x > -165 && s.x < 20 && s.z > -125 && s.z < 40 && s.kind !== 'conifer').map((s) => ({ x: s.x, z: s.z, r: SPECIES[s.kind].stem * s.size })));

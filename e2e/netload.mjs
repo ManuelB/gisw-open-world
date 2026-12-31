@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { startRelay } from './relay.mjs';
 
-const [MODE = 'game', ROOT = '.', NUMBER = MODE === 'game' ? '0' : '12'] = process.argv.slice(2), PORT = 5211, RELAY = 7611, SECONDS = 20;
+const [MODE = 'game', ROOT = '.', NUMBER = MODE === 'game' ? '0' : '12'] = process.argv.slice(2), PORT = Number(process.env.PORT ?? 5211), RELAY = PORT + 2270, SECONDS = 20;
 const relay = startRelay(RELAY);
 const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { cwd: ROOT, env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}` }, stdio: 'pipe' });
 const stop = async (code) => { server.kill(); await relay.close(); process.exit(code); };

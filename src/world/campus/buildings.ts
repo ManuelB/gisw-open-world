@@ -5,7 +5,7 @@ import { coffers, Front, type Pane, type Signs } from './facade';
 import { type Looks, TONE } from './looks';
 import { portal, railing } from './main-building';
 import { fine, grow, type Mold, shift, type V3 } from './mold';
-import { ELEMENTARY, GYM, GYM_WALL, HALL, KIGA_ROOF, KIGA_WALL, LEVEL1, NEIGHBOUR, PITCH_FRONT, PITCH_Y, PLANT, PLAZA_Y, SCIENCE, SCIENCE_WALL, WEST_Y } from './plan';
+import { DECK_EDGE, deckY, ELEMENTARY, GYM, GYM_WALL, HALL, KIGA_ROOF, KIGA_WALL, LEVEL1, NEIGHBOUR, PITCH_FRONT, PITCH_Y, PLANT, PLAZA_Y, SCIENCE, SCIENCE_WALL, WEST_Y, YARD_Y } from './plan';
 import type { Relief } from './relief';
 
 const edge = (ring: Point[], i: number): [Point, Point] => [ring[i]!, ring[(i + 1) % ring.length]!];
@@ -81,7 +81,8 @@ export function gym(m: Mold, L: Looks, R: Relief, signs: Signs): void {
   portal(m, L, signs, 'gym', { width: 3.4, height: 2.7, canopy: 2, d: -0.2 });
   rim(m, L, GYM, soffit, top, 0.9);
   m.cap(L.concrete, TONE.roof, grow(GYM, -1), top - 0.4);
-  for (let i = 0; i < 4; i++) for (let k = 0; k < 5; k++) { const u = -4.8 + i * 3.3, v = -10.4 + k * 4.9; m.put(-74 + 0.978 * u + 0.207 * v, top - 0.4, -107 - 0.207 * u + 0.978 * v, 0.21, () => { m.quad(L.solar, '#16233d', [-1.3, 0.15, 2.3], [1.3, 0.6, 2.3], [1.3, 0.6, -2.3], [-1.3, 0.15, -2.3], [0, 0, 3, 4]); m.quad(L.plain, '#9aa0a5', [1.3, 0, 2.3], [1.3, 0, -2.3], [1.3, 0.6, -2.3], [1.3, 0.6, 2.3]); }); }
+  // Four small groups of solar panels
+  for (const [x, z] of [[-76.2, -115.9], [-75, -110.1], [-73.9, -104.8], [-72.8, -99]] as const) m.put(x, top - 0.4, z, 0.21, () => { m.quad(L.solar, '#16233d', [-3.1, 0.2, 1.3], [3.1, 0.2, 1.3], [3.1, 0.9, -1.2], [-3.1, 0.9, -1.2], [0, 0, 6, 2]); m.quad(L.plain, '#9aa0a5', [3.1, 0.2, -1.2], [-3.1, 0.2, -1.2], [-3.1, 0.9, -1.2], [3.1, 0.9, -1.2]); });
 }
 
 /** Small gym and swimming pool. The lower gym lies below its terrace, with a long glass front to the football pitch. */
@@ -119,10 +120,10 @@ export function hall(m: Mold, L: Looks, R: Relief): void {
     }
   }
   m.sweep(L.concrete, TONE.cream, front.slice(1), [[-0.2, -1.95], [0.75, -1.95], [0.8, -1.7], [0.55, 0.1], [0.1, 0.1], [0.1, LEVEL1 - 0.3]], { shade: [0.7, 0.8, 1, 1, 1, 1] });
-  const line = fine(front.slice(1), 1.5), inner = shift(line, -0.95); // paved edge: hides where the lawn ends
-  m.sweep(L.concrete, TONE.concrete, line, [[0.12, 0.025], [-0.9, 0.025]], { lift: (_x, _z, i) => R.floor(...inner[i]!) });
-  const deck = m.face([-110.2, -121.6], [-103, -88.5]); railing(m, L, deck, 0.2, deck.length, LEVEL1, false);
-  const north = m.face([-124.2, -131.8], [-111.3, -123.4]); railing(m, L, north, 0, north.length, LEVEL1 - 0.05, false);
+  const line = fine(front, 1.5), inner = shift(line, -0.95); // paved edge: hides where the lawn ends
+  m.sweep(L.concrete, TONE.concrete, line, [[0.12, 0.09], [-0.85, 0.09], [-1, -0.06]], { lift: (_x, _z, i) => R.floor(...inner[i]!) });
+  const rail = [shift(DECK_EDGE.slice(0, 2), -2.9)[0]!, ...DECK_EDGE];
+  for (let i = 0; i < rail.length - 1; i++) { const f = m.face(rail[i]!, rail[i + 1]!); railing(m, L, f, 0, f.length, (u) => { const p = f.at(u, 0, 0); return deckY(p[0], p[2]); }, false); }
 }
 
 /** Light stone, black windows with canopies on rods, lawn on the roof */
@@ -168,15 +169,15 @@ export function elementary(m: Mold, L: Looks, R: Relief, signs: Signs): void {
 export function kindergarten(m: Mold, L: Looks, R: Relief, signs: Signs): void {
   const Y = 0.25, soffit = 3.45, top = 5.2, tints = ['#d8433a', '#f0b429', '#3f8fc4', '#5aa657'];
   KIGA_WALL.forEach((_, e) => {
-    const f = m.face(...edge(KIGA_WALL, e)), F = new Front(m, L, f), l = f.length, base = lowest(R, f.a, f.b) - 0.4, garden = e === 4 || e === 5, floor = garden ? -1.2 : Y, doors = F.doors(2), n = Math.max(1, Math.round(l / 4.1)), s = l / n;
-    const holes: Pane[] = Array.from({ length: n }, (_, i) => ({ u0: i * s + 0.45, u1: (i + 1) * s - 0.45, y0: Y + 0.75, y1: soffit - 0.3 })).filter((p) => p.u1 - p.u0 > 1 && !doors.some(([a, b]) => a < p.u1 + 0.3 && b > p.u0 - 0.3));
-    for (const [a, b] of doors) holes.push({ u0: a + 0.2, u1: b - 0.2, y0: Y - 0.05, y1: soffit - 0.45 });
+    const f = m.face(...edge(KIGA_WALL, e)), F = new Front(m, L, f), l = f.length, base = lowest(R, f.a, f.b) - 0.4, garden = e === 3 || e === 4, yard = e < 2, floor = garden ? -1.2 : yard ? YARD_Y : Y, sill = yard ? YARD_Y + 1 : Y + 0.75, doors = F.doors(2), n = Math.max(1, Math.round(l / 4.1)), s = l / n;
+    const holes: Pane[] = Array.from({ length: n }, (_, i) => ({ u0: i * s + 0.45, u1: (i + 1) * s - 0.45, y0: sill, y1: soffit - (yard ? 0.9 : 0.3) })).filter((p) => p.u1 - p.u0 > 1 && !doors.some(([a, b]) => a < p.u1 + 0.3 && b > p.u0 - 0.3));
+    for (const [a, b] of doors) holes.push({ u0: a + 0.2, u1: b - 0.2, y0: floor - 0.05, y1: floor + 2.75 });
     F.wall(L.brick, TONE.brick, 0, l, base, soffit, holes, 0.2);
-    for (const p of holes) if (p.y0 > Y) F.glass(p, { d: -0.2, bars: 3, rows: [1.3], floor: Y });
+    for (const p of holes) if (p.y0 === sill) F.glass(p, { d: -0.2, bars: 3, rows: [1.3], floor: yard ? YARD_Y : Y });
     if (garden) for (let i = 1; i < n; i += 3) { const u = i * s; f.slab(L.plain, tints[(i + e) % 4]!, u - 0.62, u + 0.62, floor - 0.05, floor + 2.3, 0, 0.05); F.door(u, floor, { w: 1.1, h: 2.2, frame: tints[(i + e) % 4]!, d: 0.05, floor }); }
     if (l > 3) coffers(m, L, f, 0.02, l - 0.02, soffit, 0, 1.08, 2, 0.6, 0.16);
   });
-  portal(m, L, signs, 'kiga', { width: 3.4, height: 2.55, canopy: 1.9, d: -0.15 });
+  portal(m, L, signs, 'kiga', { width: 3.4, height: 2.55, canopy: 1.5, d: -0.15 });
   rim(m, L, KIGA_ROOF, soffit, top, 0.7); m.cap(L.concrete, TONE.soffit, KIGA_ROOF, soffit + 0.16, true);
   m.cap(L.concrete, TONE.roof, grow(KIGA_ROOF, -0.8), top - 0.4);
   // Four pyramids of glass on the roof

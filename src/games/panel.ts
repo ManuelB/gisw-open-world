@@ -1,9 +1,11 @@
+import '../exercise.css';
 import { $, el, toast } from '../dom';
 import { play, speak } from '../audio';
 import { lang, t } from '../i18n';
 import { live, submit, track, watch } from '../stats';
 import { PoseTracker } from '../pose/tracker';
-import { progress, RepCounter, visible } from '../pose/exercise';
+import { HIGH, LOW, progress, RepCounter, visible } from '../pose/exercise';
+import { film, sign, steps } from './coach';
 import { pointsFor, questions, type Question } from './questions';
 import type { Rounds } from './rounds';
 import { stationById, STATIONS, type Exercise, type Station } from './stations';
@@ -114,9 +116,12 @@ export class GamePanel {
     };
     this.refresh = draw;
     draw();
-    this.show(this.title, el('div', { class: 'columns' },
-      el('div', {}, el('p', {}, station.exercise ? t(`how_${station.exercise}`) : t('howQuiz')), station.exercise && this.cameraBox(draw), open, modes),
-      this.ranks(station.id)));
+    if (!station.exercise) return this.show(this.title, el('div', { class: 'columns' }, el('div', {}, el('p', {}, t('howQuiz')), open, modes), this.ranks(station.id)));
+    // First look how it is done, then start the camera. Where everything goes on which screen: .sports in exercise.css
+    const clip = film(station.exercise);
+    this.stops.push(clip.stop);
+    this.show(this.title, el('div', { class: `columns sports ${this.cameraState === 'on' ? 'ready' : ''}` },
+      clip.node, el('div', { class: 'tips' }, sign(station.exercise), ...steps(station.exercise)), this.cameraBox(draw), el('div', { class: 'go' }, open, modes), this.ranks(station.id)));
   }
   private lobby(): void {
     this.clear();
@@ -141,7 +146,7 @@ export class GamePanel {
     this.clear();
     this.playing = true;
     const number = el('div', { class: 'countdown', 'aria-live': 'assertive' }, '3');
-    this.show(this.title, station.exercise ? this.cameraBox() : '', number);
+    this.show(this.title, station.exercise ? el('div', { class: 'counting' }, this.cameraBox(), el('div', {}, sign(station.exercise), number)) : number);
     let left = 3;
     const step = () => {
       if (left === 0) { play('go'); return station.exercise ? this.sport() : this.quiz(); }
@@ -279,7 +284,7 @@ export class GamePanel {
   private sport(): void {
     const exercise = this.station!.exercise!, counter = new RepCounter();
     this.playing = true;
-    const count = el('b', {}, '0'), hint = el('p', { hidden: true }, t('camNoBody')), phase = el('i', {});
+    const count = el('b', {}, '0'), hint = el('p', { hidden: true }, t('camNoBody')), phase = el('i', { style: 'width: 0' }), picture = sign(exercise), show = this.follow(picture);
     const board = this.scoreboard(() => { this.ctx.move('', 0); this.finish(counter.count * POINTS_PER_REP, { reps: counter.count }); });
     this.stops.push(() => { if (this.camera) this.camera.onPose = () => {}; });
     this.camera!.onPose = (image, world, time) => {
@@ -293,9 +298,23 @@ export class GamePanel {
         speak(String(counter.count), lang, 1.25);
       }
       phase.style.width = `${counter.phase * 100}%`;
+      show(counter.phase, counter.count);
       this.ctx.move(exercise, counter.phase);
     };
-    this.show(this.title, ...board.nodes, el('div', { class: 'camera' }, this.canvas, count, hint), el('div', { class: 'time goal' }, phase));
+    this.show(this.title, ...board.nodes, el('div', { class: 'counting' }, el('div', { class: 'camera' }, this.canvas, count, hint), el('div', {}, picture, el('div', { class: 'time goal' }, phase))));
+  }
+  /** The pictogram shows which position comes next: the turning point, or back to the start. For the knees it is one after the other. */
+  private follow(picture: SVGSVGElement): (phase: number, count: number) => void {
+    const frames = [...picture.querySelectorAll<SVGElement>('[data-frame]')].filter((f) => f.dataset.frame !== '-1').sort((a, b) => Number(a.dataset.frame) - Number(b.dataset.frame));
+    let there = false;
+    const show = (phase: number, count: number) => {
+      if (phase > HIGH) there = true; else if (phase < LOW) there = false;
+      const next = there ? 0 : 1 + (count % (frames.length - 1));
+      frames.forEach((f, i) => f.classList.toggle('next', i === next));
+    };
+    picture.classList.add('follow');
+    show(0, 0);
+    return show;
   }
 
   private finish(points: number, details: Record<string, number>): void {

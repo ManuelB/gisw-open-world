@@ -12,7 +12,7 @@ const quiet = /WebSocket|ERR_CONNECTION_REFUSED|GPU stall|GL Driver Message/;
 page.on('pageerror', (e) => console.log(e.stack)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !quiet.test(m.text())) console.log(`${m.type()}: ${m.text()}`); });
 const loaded = []; let phase = 'start';
 page.on('response', async (r) => { if (r.url().includes('/assets/')) { const where = phase; const b = await r.body().catch(() => null); if (b) loaded.push([where, r.url().split('/assets/')[1], b.length]); } });
-await page.addInitScript(() => localStorage.setItem('gisw-open-world:film', 'offered'));
+await page.addInitScript(() => { localStorage.setItem('gisw-open-world:film', 'offered'); localStorage.setItem('gisw-open-world:videos', 'off'); });
 await page.goto(url); await page.waitForSelector('#start-board input', { timeout: 60000 }); await page.click('#start-board button.primary'); await page.waitForSelector('#hud:not([hidden])');
 if (process.env.HUD === 'off') await page.addStyleTag({ content: '#hud { opacity: 0 }' });
 phase = zone;

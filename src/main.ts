@@ -7,22 +7,27 @@ import { play, setSound, soundOn } from './audio';
 import { lang, say, t } from './i18n';
 import { ANIMS, Avatar } from './avatar';
 import { Calls } from './call';
+import { FeedbackPanel } from './feedback';
 import { firstLook, lookPicker } from './look-picker';
 import { STATIONS } from './games/stations';
+import { Videos } from './learn/videos';
 import { Mascot } from './mascot';
 import { Motion } from './motion';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
 import { Net, newRoomCode, roomCode } from './net';
+import { placeOf } from './place';
 import { cleanText, type Position, type Profile } from './protocol';
 import { confetti, QuestBook } from './quests/book';
 import { FEATHERS, questById, rank } from './quests/catalog';
+import { invitedBy } from './quests/invites';
 import { Quests } from './quests/quests';
 import { agree, hasConsent, track, withdraw } from './stats';
 import { skyImage } from './world/assets';
-import { CIRCLE, PLAN } from './world/campus';
+import { CIRCLE, MASCOT, PLAN } from './world/campus';
 import { collide, inside, STEP, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
 
+declare const __VERSION__: string; // see vite.config.ts
 document.documentElement.lang = lang;
 const WALK = 3.6, RUN = 8, MEET_M = 4, WAVE_M = 14, RADIUS = 0.35;
 
@@ -63,6 +68,10 @@ const calls = new Calls({
 const panel = new GamePanel({ rounds, nameOf, get self() { return net.self; }, move: (exercise, phase) => { me.anim = Math.max(0, ANIMS.indexOf(exercise)); me.phase = phase; },
   finished: (result) => void quests.record({ t: 'game', ...result }), teamGoal: ({ ref, station, players }) => { cheer(); void quests.team(ref, station, players); } });
 const quests = new Quests(net, { load: () => load('quests'), save: (text) => save('quests', text) });
+const feedback = new FeedbackPanel({
+  show: (title, ...content) => { keys.clear(); simplePanel(title, ...content); }, close: () => closePanel(), microphone: () => calls.microphone(), quiet: (on) => calls.quiet(on),
+  place: () => placeOf(zone.id, zone.group.position.x, me, view, 1 / pace, __VERSION__),
+});
 const book = new QuestBook({ quests, show: (title, ...content) => simplePanel(title, ...content), isOpen: () => panel.isOpen });
 
 function distance(user: string): number {
@@ -111,8 +120,11 @@ function loadZone(id: ZoneId): Promise<Ready> {
 }
 /** Slow devices get a coarser picture instead of a jerky one. */
 let sharpness = 1, slowFrames = 0;
+/** Seconds per picture, averaged over the last few */
+let pace = 1 / 60;
 function adapt(dt: number): void {
   if (document.hidden || dt > 0.099) return;
+  pace += (dt - pace) * 0.05;
   slowFrames = dt > 1 / 32 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
   if (slowFrames > 45 && sharpness > 0.5) { sharpness -= 0.17; slowFrames = 0; resize(); }
 }
@@ -170,10 +182,12 @@ async function travel(to: ZoneId): Promise<void> {
   try {
     const [{ zone: next }] = await Promise.all([loadZone(to), new Promise((ok) => setTimeout(ok, 200))]);
     let at = next.spawn;
-    if (to === 'campus' && from !== 'campus') {
-      const door = next.spots.find((s) => s.to === from)!;
+    // The door that leads back. The upper school has none to the outside: from there people come out of the main entrance.
+    const door = next.spots.find((s) => s.to === from) ?? (from === 'campus' ? undefined : next.spots.find((s) => s.to === 'aula'));
+    if (door && to !== 'campus' && door.yaw !== undefined) at = { x: door.x, z: door.z, yaw: door.yaw };
+    else if (door && to === 'campus') {
       // Look away from the building
-      const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !next.walls.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
+      const yaw = [door.yaw ?? 0, 0, 1, 2, 3, 4, 5, 6, 7].map((i, k) => (k ? (i * Math.PI) / 4 : i)).find((a) => !next.walls.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
       at = { x: door.x, z: door.z, yaw };
     }
     await enter(next, scatter(next, at, 0.7));
@@ -221,8 +235,8 @@ function tracker(): void {
   line.hidden = !q || quests.state.done.has(q.id);
   if (q) line.textContent = `📌 ${q.icon} ${q.title}: ${quests.state.count.get(q.id) ?? 0} / ${q.goal}`;
 }
-/** The little griffin of the quests. It stands where everybody arrives, turns to whoever comes close and explains the quest book. */
-const greif = Object.assign(new Mascot(), { at: { x: -46.6, z: -18.6, yaw: 0.9 }, joy: 0 });
+/** The griffin of the quests. It stands where everybody arrives, turns to whoever comes close and explains the quest book. */
+const greif = Object.assign(new Mascot(), { at: MASCOT, joy: 0 });
 function greet(dt: number): void {
   if (zone.id !== 'campus') return;
   const { at, group } = greif, dx = me.x - at.x, dz = me.z - at.z, near_ = Math.hypot(dx, dz) < 7;
@@ -302,6 +316,7 @@ function drawStick(): void {
 }
 
 let near: Spot | null = null;
+const videos = new Videos(() => $('world').focus());
 function use(): void {
   if (!near || panel.isOpen || travelling) return;
   if (near.to) void travel(near.to);
@@ -434,10 +449,11 @@ function frame(now: number): void {
     along.setFromMatrixColumn(sun.shadow.camera.matrixWorld, 1); at.addScaledVector(along, Math.round(at.dot(along) / pixel) * pixel - at.dot(along));
     sun.position.set(at.x + fx, at.y + fy, at.z + fz);
   }
+  videos.follow(camera, renderer);
   renderer.render(scene, camera);
 
   tell(anim);
-  if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); }
+  if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); videos.tick(now, zone, me, !!near || travelling || !$('panel').hidden, calls.active); }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -526,6 +542,7 @@ function settings(): void {
   simplePanel(`⚙️ ${t('settings')}`,
     el('div', { class: 'row' }, el('button', { onclick: () => film() }, `🎬 ${say('Erklärvideo ansehen', 'Watch the video')}`)),
     toggle(t('sound'), soundOn(), setSound),
+    toggle(t('videos'), videos.allowed === true, (value) => { videos.allowed = value; }),
     toggle(t('dnd'), dnd, (value) => { dnd = value; save('dnd', value ? 'on' : null); }),
     el('div', { class: 'group' }, el('h3', {}, t('privateRoom')), el('p', { class: 'dim' }, t('privateText')), el('div', { class: 'row' },
       ...(roomCode() ? [el('button', { class: 'primary', onclick: link }, t('copyLink')), el('button', { onclick: () => go('') }, t('publicRoom'))]
@@ -545,9 +562,21 @@ function startScreen(): void {
   $('start-board').replaceChildren(
     el('div', {}, el('h1', {}, t('title')), el('p', {}, t('subtitle'))),
     lookPicker(look, (next) => { look = next; }, () => renderer, resize),
+    ...(!invitedBy() ? [] : [el('p', {}, `💌 ${say('Du wurdest eingeladen! Wenn du losspielst, erfährt die Person, dass jemand über ihren Link gekommen ist.', 'You have been invited! When you start playing, that person learns that somebody has come through their link.')}`)]),
     el('label', {}, el('span', {}, t('nameLabel')), name, el('small', {}, t('nameHint'))),
     el('p', { class: 'consent' }, t('consent', t(talksByItself() ? 'talkNear' : 'talkAsk'))), go, el('div', { class: 'consent' }, el('details', {}, el('summary', {}, t('more')), t('moreText')), t('unofficial')));
   if (hasConsent()) name.focus();
+}
+
+/** Thanks whoever has invited us, again at the next start if no relay can be reached, and looks for our own guests. */
+async function invitations(): Promise<void> {
+  const host = invitedBy() ?? load('invited-by');
+  if (host) {
+    save('invited-by', host);
+    if (invitedBy()) history.replaceState(null, '', location.pathname + location.search);
+    if (await quests.thank(host).catch(() => false)) save('invited-by', null);
+  }
+  if (load('invited')) await quests.expectGuests();
 }
 
 async function start(name: string, look: number): Promise<void> {
@@ -556,6 +585,7 @@ async function start(name: string, look: number): Promise<void> {
   play('tick'); // unlocks sound while the click counts
   const [id] = await Promise.all([agree(name), quests.open()]);
   me.profile = { name, id, look };
+  void invitations();
   hideFound();
   me.avatar = new Avatar(look, label(me.profile));
   me.avatar.hideLabel();
@@ -605,7 +635,8 @@ function texts(): void {
     el('button', { onclick: () => book.open(), 'aria-label': 'Quests' }, '📜 ', el('span', {}, 'Quests')),
     el('button', { onclick: places, 'aria-label': t('goTo') }, '🧭 ', el('span', {}, t('goTo'))),
     el('button', { onclick: () => panel.leaderboards(STATIONS.find((s) => s.level === zone.id)?.id), 'aria-label': t('boards') }, '🏆 ', el('span', {}, t('boards'))),
-    el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))));
+    el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))),
+    el('button', { onclick: () => feedback.open(), 'aria-label': 'Feedback' }, '🎙️ ', el('span', {}, 'Feedback')));
   $('tracker').addEventListener('click', () => book.open(book.pinned?.track));
   for (const [id, icon, text] of [['call-mic', '🎙', t('mic')], ['call-cam', '📷', t('cam')], ['call-end', '✕', t('hangup')]] as const) { $(id).replaceChildren(`${icon} `, el('span', {}, text)); $(id).setAttribute('aria-label', text); }
   $('call-write').setAttribute('aria-label', t('chat')); $('call-send').textContent = t('send');
@@ -625,5 +656,5 @@ async function boot(): Promise<void> {
   addEventListener('hashchange', () => location.reload());
   addEventListener('pagehide', () => { calls.end(); void net.leave(); });
 }
-if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, quests, book, questById, CIRCLE, travel, view, get zone() { return zone; }, renderer: () => renderer, scene } }); // for the end-to-end test
+if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, quests, book, videos, questById, CIRCLE, travel, view, get zone() { return zone; }, renderer: () => renderer, scene } }); // for the end-to-end test
 void boot();

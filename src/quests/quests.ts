@@ -2,7 +2,8 @@ import { identity, verify, type Identity } from '../identity';
 import type { Profile, WitnessMessage } from '../protocol';
 import { QUESTS, state, type Quest, type State } from './catalog';
 import { now } from './clock';
-import { Log, MINUTE, statement, WITNESS_MINUTES, type Fact, type Shared, type Store, type Witness } from './log';
+import { awaitNotes, leaveNote } from './invites';
+import { guestRef, Log, MINUTE, statement, WITNESS_MINUTES, type Fact, type Shared, type Store, type Witness } from './log';
 
 interface Sender { readonly self: string; witness(message: WitnessMessage, target: string): void }
 const PROOF = (user: string, stars: number) => `gisw-open-world/profile/1|${user}|${stars}`;
@@ -85,6 +86,22 @@ export class Quests {
   circle(users: string[]): Promise<void> {
     const ref = `circle-${new Date().toISOString().slice(0, 10)}`;
     return this.together('circle', ref, users, (witnesses) => ({ t: 'circle', ref, witnesses }));
+  }
+  /** We have come through somebody's link. Returns whether the confirmation has reached a relay. */
+  async thank(host: string): Promise<boolean> {
+    if (!this.me || host === this.me.key) return true;
+    const { at } = await now(), by = this.me.key;
+    return leaveNote(host, { by, at, sig: await this.me.sign(statement('invite', guestRef(by), by, host, at)) });
+  }
+  private listening = false;
+  /** Listens for guests until the quest is done. */
+  async expectGuests(): Promise<void> {
+    if (!this.me || this.listening || this.state.done.has('invite')) return;
+    this.listening = true;
+    const stop = await awaitNotes(this.me.key, async (note) => {
+      await this.record({ t: 'invite', ref: guestRef(note.by), witnesses: [note] });
+      if (this.state.done.has('invite')) stop();
+    });
   }
   wave(user: string): void { this.waved.set(user, performance.now()); }
   /** Somebody has waved at us: we confirm it, so that it counts for them. */

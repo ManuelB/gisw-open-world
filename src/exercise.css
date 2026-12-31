@@ -1,0 +1,60 @@
+/* How an exercise is done: film, pictogram and steps in the panel of the gym */
+.pictogram { display: block; width: 100%; height: auto; background: #fbfaf5; border-radius: 12px; }
+.pictogram g { transition: opacity .12s; }
+.pictogram.follow g { opacity: .3; }
+.pictogram.follow g.next { opacity: 1; }
+.clip { position: relative; justify-self: center; align-self: start; width: 100%; max-width: 26rem; }
+.clip video { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #cbd6d3; object-fit: cover; }
+.clip button { position: absolute; left: .5rem; bottom: .5rem; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: #14333ab8; }
+.clip button:hover { background: var(--slate-deep); }
+.clip button::before { content: ''; width: 16px; height: 18px; border: solid var(--chalk); border-width: 0 5px; }
+.clip.still button { inset: 0; margin: auto; width: 84px; height: 84px; border-radius: 50%; background: #14333ae6; }
+.clip.still button::before { width: 32px; height: 38px; margin-left: 8px; border: 0; background: var(--chalk); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.steps { margin: 0; padding-left: 1.4em; display: grid; gap: .3rem; }
+.steps li::marker { font-weight: 700; color: var(--sun); }
+.mistakes { font-size: .95rem; color: var(--chalk-dim); }
+.mistakes strong { color: var(--sun); }
+
+.columns.sports { grid-template: "clip tips" auto "cam tips" auto "go ranks" 1fr / minmax(0, 1fr) minmax(0, 1.25fr); gap: 1rem 1.4rem; }
+.sports > .clip { grid-area: clip; } .sports > .tips { grid-area: tips; } .sports > .camera, .sports > .group:not(:last-child) { grid-area: cam; } .sports > .go { grid-area: go; } .sports > :last-child { grid-area: ranks; }
+.sports > .tips { gap: .7rem; }
+.sports .tips .pictogram { max-width: 17rem; }
+.columns.sports.ready { grid-template: "clip cam" auto "go tips" auto "ranks tips" 1fr / minmax(0, 1fr) minmax(0, 1.25fr); }
+.sports.ready > .camera { align-self: center; }
+
+/* While counting, the pictogram stays next to the picture of the webcam, never on top of it. */
+.counting { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.counting > div:last-child { display: grid; gap: .8rem; }
+.counting .camera { max-width: max(12rem, min(34rem, (100dvh - 15rem) * 4 / 3)); }
+.counting .countdown { font-size: 5rem; line-height: 1.1; }
+
+/* Upright phones: one below the other, and the button that goes on is always within reach. */
+@media (max-width: 720px) and (orientation: portrait) {
+  .columns.sports { grid-template: "clip" "tips" "cam" "go" "ranks" / minmax(0, 1fr); }
+  .columns.sports.ready { grid-template: "cam" "go" "clip" "tips" "ranks" / minmax(0, 1fr); }
+  .clip { max-width: min(100%, 44dvh); }
+  .sports .tips .pictogram { max-width: none; }
+  .sports > .group:not(:last-child) { position: sticky; bottom: calc(-1 * clamp(1.1rem, 3vw, 2rem)); z-index: 1; margin: 0 -.6rem; padding: .6rem; background: var(--slate); box-shadow: 0 -10px 14px -8px #0007; }
+  .sports > .group .dim { font-size: .82rem; line-height: 1.3; }
+  .counting { grid-template-columns: minmax(0, 1fr); }
+  .counting .camera { max-width: min(100%, (100dvh - 25rem) * 4 / 3); }
+  .counting .pictogram { max-width: min(100%, 30dvh); margin: auto; }
+}
+/* Phones on their side: little height */
+@media (max-height: 520px) and (orientation: landscape) {
+  #panel:has(.sports, .counting) { padding: .3rem; }
+  #panel .board:has(.sports, .counting) { padding: .6rem .9rem; gap: .5rem; border-width: 5px; width: 100%; }
+  .board:has(.sports, .counting) h2 { font-size: 1.1rem; }
+  .board:has(.sports, .counting) header button { min-height: 36px; padding: .2em .8em; }
+  .columns.sports { grid-template: "clip tips" auto "cam cam" auto "go ranks" auto / minmax(0, 1fr) minmax(0, 1.6fr); gap: .6rem 1rem; }
+  .columns.sports.ready { grid-template: "cam go" auto "clip tips" auto "ranks tips" auto / minmax(0, 1fr) minmax(0, 1.2fr); }
+  .clip { max-width: calc(100dvh - 10.4rem); }
+  .sports .tips { font-size: .92rem; gap: .5rem; }
+  .sports .tips .pictogram { max-width: 13rem; }
+  .sports > .group:not(:last-child) { position: sticky; bottom: -.6rem; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -.5rem; padding: .4rem .5rem; background: var(--slate); box-shadow: 0 -10px 14px -8px #0007; }
+  .sports > .group .dim { font-size: .8rem; line-height: 1.25; } .sports > .group .primary { flex: none; }
+  .counting { gap: .8rem; }
+  .counting .camera { max-width: max(12rem, (100dvh - 9.5rem) * 4 / 3); }
+  .counting .countdown { font-size: 3.4rem; }
+  .counting .pictogram { max-width: calc((100dvh - 11.5rem) * 1.3); margin: auto; }
+}

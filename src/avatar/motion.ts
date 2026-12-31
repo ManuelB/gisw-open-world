@@ -110,7 +110,9 @@ export class Motion {
   private waving = 0;
   private cheering = 0;
   private knee: Side = 'l';
-  private kneeDown = true;
+  private wasUp = false;
+  private lowest = 0;
+  private readonly lifts = { l: 0, r: 0 };
   private blinkAt = 1 + Math.random() * 3;
   private glance = { at: 0, yaw: 0, pitch: 0, x: 0, y: 0 };
   private yaw = 0;
@@ -138,7 +140,7 @@ export class Motion {
 
     this.stand(now, t);
     if (this.going > 0.003) { this.walk(other, dt); now.mix(other, smooth(this.going)); } else this.step = this.step % 1;
-    if (this.sporting > 0.003) { this.exercise(other, phase); now.mix(other, smooth(this.sporting)); }
+    if (this.sporting > 0.003) { this.exercise(other, phase, dt); now.mix(other, smooth(this.sporting)); }
     if (this.cheering > 0.003) { this.cheer(other, t); now.mix(other, smooth(this.cheering)); }
     if (this.waving > 0.003) this.wave(now, t, smooth(this.waving));
     this.lookAround(now, dt, t, yaw);
@@ -169,36 +171,47 @@ export class Motion {
     for (const [clip, w] of parts) if (w > 0.001) { clip.add(p, this.step, w, sofar); sofar += w; }
   }
 
-  private exercise(p: Pose, phase: number): void {
+  private exercise(p: Pose, phase: number, dt: number): void {
     p.reset();
     const k = clamp(phase), hands = ['l', 'r'] as const;
     switch (this.sport) {
       case 'squat':
-        p.hips.y -= 0.012 + 0.232 * k; p.hips.z -= 0.115 * k;
-        p.turn('hips', 0.42 * k); p.turn('spine', 0.14 * k); p.turn('chest', 0.04 * k); p.turn('neck', -0.2 * k); p.turn('head', -0.3 * k);
-        for (const s of hands) { p.arm(s, 1.42 * k + 0.56 * k * k * 0.6, 0.16 - 0.1 * k, 0.22 * (1 - k) + 0.06); p.foot(s, 0.125, 0.075, 0, 0.34); }
+        // Sits down on a chair that is not there: hips back, heels on the floor, arms level in front, however far the body leans
+        p.hips.y -= 0.005 + 0.27 * k; p.hips.z -= 0.15 * k;
+        p.turn('hips', 0.42 * k); p.turn('spine', 0.14 * k); p.turn('chest', 0.03 * k); p.turn('neck', -0.2 * k); p.turn('head', -0.3 * k);
+        for (const s of hands) { p.arm(s, 2.14 * smooth(k * 1.15), 0.16 - 0.1 * k, 0.2 * (1 - k) + 0.05); p.foot(s, 0.125, 0.075, 0, 0.3); }
         break;
       case 'jack': {
-        const hop = 4 * k * (1 - k) * 0.075, wide = 0.085 + 0.165 * k;
-        p.hips.y += hop - 0.006 - 0.036 * k; p.turn('chest', -0.05 * k); p.turn('head', -0.08 * k);
-        for (const s of hands) { p.arm(s, 0.1 * sin(PI * k), 0.14 + 2.3 * k, 0.16 + 0.3 * sin(PI * k) - 0.06 * k, 0, 0.32 * k); p.foot(s, wide, 0.075 + hop * 1.05, -0.006, 0.16 + 0.18 * k, hop * 5.5); }
+        // Feet together and apart in the air, soft knees on landing, the arms swing in an arc past the sides
+        const hop = 4 * k * (1 - k) * 0.075, wide = 0.08 + 0.185 * k;
+        p.hips.y += hop - 0.004 - 0.042 * k; p.turn('chest', -0.05 * k); p.turn('head', -0.08 * k);
+        for (const s of hands) { p.arm(s, 0.1 * sin(PI * k), 0.14 + 2.26 * k, 0.16 + 0.24 * sin(PI * k) - 0.1 * k, 0, 0.36 * k); p.foot(s, wide, 0.075 + hop * 1.05, -0.006, 0.14 + 0.2 * k, hop * 5.5); }
         break;
       }
       case 'arms':
-        p.hips.y -= 0.005; p.turn('chest', -0.09 * k); p.turn('neck', -0.05 * k); p.turn('head', -0.14 * k);
-        for (const s of hands) { p.arm(s, 2.92 * k, 0.15 + 0.52 * k, 0.12 + 0.5 * sin(PI * k), 0, 0.32 * k); p.foot(s, 0.1, 0.075, 0, 0.15, 0); }
+        // Past the sides and not past the face, so that the camera sees the hands all the time
+        p.hips.y -= 0.003; p.turn('chest', -0.07 * k); p.turn('neck', -0.04 * k); p.turn('head', -0.1 * k);
+        for (const s of hands) { p.arm(s, 0.16 * sin(PI * k), 0.14 + 2.32 * k, 0.16 - 0.1 * k, 0, 0.4 * k * k); p.foot(s, 0.1, 0.075, 0, 0.15, 0); }
         break;
       case 'knee': {
-        // One leg after the other
-        if (k < 0.14) this.kneeDown = true; else if (this.kneeDown && k > 0.2) { this.kneeDown = false; this.knee = this.knee === 'l' ? 'r' : 'l'; }
-        const up = this.knee, still = up === 'l' ? 'r' : 'l', s = up === 'l' ? 1 : -1, id = this.rig.id;
-        p.hips.x -= s * 0.028 * k; p.hips.y -= 0.004; p.turn('hips', -0.06 * k, 0, s * 0.05 * k); p.turn('spine', 0.05 * k, -s * 0.1 * k, -s * 0.05 * k); p.turn('chest', 0.02, -s * 0.14 * k);
-        p.foot(still, 0.08, 0.075, 0, 0.1); p.foot(up, 0.088, 0.075, 0, 0.1);
-        const lifted = (bone: string, x: number) => blend(p.q[id(`${bone}_${up}`)]!, q1.setFromAxisAngle(X, x), smooth(k * 6));
-        lifted('leg', -1.75 * k); lifted('shin', 1.85 * k); lifted('foot', 0.35 * k); lifted('toe', 0);
-        p.arm(up, 0.12 - 0.62 * k, 0.17, 0.35 + 0.95 * k); p.arm(still, 0.12 + 0.72 * k, 0.12, 0.35 + 1.05 * k);
+        this.turns(k, dt);
+        // `d`: which side is up, −1 … 1. The body stays upright over the standing leg.
+        const { l, r } = this.lifts, d = l - r, m = max(l, r), id = this.rig.id;
+        p.hips.x -= 0.028 * d; p.hips.y -= 0.002; p.turn('hips', -0.06 * m, 0, 0.05 * d); p.turn('spine', 0.05 * m, -0.1 * d, -0.05 * d); p.turn('chest', 0.02, -0.14 * d);
+        for (const s of hands) {
+          const up = this.lifts[s], cross = this.lifts[s === 'l' ? 'r' : 'l'], lifted = (bone: string, x: number) => blend(p.q[id(`${bone}_${s}`)]!, q1.setFromAxisAngle(X, x), smooth(up * 6));
+          p.foot(s, 0.084, 0.075, 0, 0.1);
+          if (up > 0) { lifted('leg', -1.75 * up); lifted('shin', 1.85 * up); lifted('foot', -0.12 * up); lifted('toe', 0); }
+          p.arm(s, 0.12 - 0.62 * up + 0.72 * cross, 0.17 - 0.05 * cross, 0.35 + 0.95 * up + 1.05 * cross);
+        }
       }
     }
+  }
+  /** One knee after the other: it is the turn of the next one when this one was up and is down again, or when a quick runner is on the way up again. */
+  private turns(k: number, dt: number): void {
+    if (!this.wasUp) { if (k > 0.5) { this.wasUp = true; this.lowest = k; } }
+    else { this.lowest = min(this.lowest, k); if (k < 0.05 || (this.lowest < 0.5 && k > this.lowest + 0.1)) { this.wasUp = false; this.knee = this.knee === 'l' ? 'r' : 'l'; } }
+    for (const s of ['l', 'r'] as const) this.lifts[s] += ((s === this.knee ? k : 0) - this.lifts[s]) * ease(dt, 0.03);
   }
 
   /** The right arm waves, whatever the rest of the body does. */

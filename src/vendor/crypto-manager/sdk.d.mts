@@ -1,8 +1,18 @@
 // The part of the Crypto Manager SDK this game uses. Source: https://github.com/ManuelB/crypto-manager, src/sdk
+export interface Feedback {
+  text?: string;
+  recording?: Blob;
+  seconds?: number;
+  /** At most eight details */
+  context?: Record<string, string | number | boolean | undefined>;
+}
 export interface Tracker {
-  consent(granted: boolean): void;
+  /** Resolves when `false` has deleted everything. */
+  consent(granted: boolean): Promise<void>;
   track(name: string, data?: Record<string, string | number | boolean | undefined>): void;
   score(score: { board: string; points: number; seconds: number }): void;
+  /** True once it is delivered, false if it is kept and sent later */
+  feedback(feedback: Feedback): Promise<boolean>;
 }
 export function createTracker(options: { app: string; adminKey: string; relays?: readonly string[] }): Tracker;
 export interface Row { place: number; board: string; name: string; points: number; player: string; own: boolean }

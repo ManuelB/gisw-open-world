@@ -4,6 +4,11 @@ import { load, save } from './dom';
 let context: AudioContext | null = null;
 let on = load('sound') !== 'off';
 export const soundOn = () => on;
+const silence = new Set<string>();
+/** Keeps the sounds of the game quiet as long as there is a reason: a learning video plays, or a recording runs. */
+export function hush(reason: 'video' | 'recording', value: boolean): void {
+  if (value) { silence.add(reason); globalThis.speechSynthesis?.cancel(); } else silence.delete(reason);
+}
 export function setSound(value: boolean): void {
   on = value;
   save('sound', value ? null : 'off');
@@ -33,12 +38,12 @@ const SOUNDS = {
   rep: () => tone(740, 0, 0.09, 'square', 0.05),
 };
 export function play(name: keyof typeof SOUNDS): void {
-  if (on) SOUNDS[name]();
+  if (on && !silence.size) SOUNDS[name]();
 }
 
 /** Reads something aloud. A new sentence interrupts the old one, so that counting keeps up. */
 export function speak(text: string, language: Lang = lang, rate = 1): void {
-  if (!on || !('speechSynthesis' in globalThis)) return;
+  if (!on || silence.size || !('speechSynthesis' in globalThis)) return;
   const say = new SpeechSynthesisUtterance(text);
   say.lang = language === 'de' ? 'de-DE' : 'en-US';
   const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(language));

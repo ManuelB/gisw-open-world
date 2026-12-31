@@ -39,6 +39,7 @@ export class Calls {
   private refused = false;
   private opening = false;
   private awake = false;
+  private hushed = false;
   private aloneSince = 0;
 
   constructor(private readonly ctx: Context) {
@@ -69,7 +70,8 @@ export class Calls {
     if (found.length === 0) this.choice = null;
     const here = this.wanted ? found.filter((user) => this.mine.has(user) || now - this.since.get(user)! >= DWELL_MS) : [];
     for (const user of [...this.mine]) if (!here.includes(user)) this.say(user, false);
-    if (here.length && (!this.awake || (!this.media && !this.refused && this.useful(here)))) void this.wake(here);
+    // Opening a second microphone can silence the first one, so a chat waits for the end of a recording.
+    if (here.length && !this.hushed && (!this.awake || (!this.media && !this.refused && this.useful(here)))) void this.wake(here);
     if (this.awake && !this.opening) for (const user of here) if (!this.mine.has(user)) this.say(user, true);
     for (const user of this.links) { const p = others.get(user), video = this.tiles.get(user)?.querySelector('video'); if (p && video) video.volume = Math.min(1, Math.max(0.35, 1.3 - Math.hypot(p.x - this.ctx.me.x, p.z - this.ctx.me.z) / 10)); }
     if (this.active || here.length) this.aloneSince = now;
@@ -83,6 +85,16 @@ export class Calls {
     for (const user of [...this.mine]) this.say(user, false);
     void this.rest();
   }
+
+  /** While the player records feedback, the others do not hear it, and what they say does not get into the recording. */
+  quiet(on: boolean): void {
+    this.hushed = on;
+    for (const track_ of this.media?.getAudioTracks() ?? []) track_.enabled = this.awake && this.sends('audio');
+    for (const [user, tile] of this.tiles) tile.querySelector('video')!.muted = on || !user;
+    this.buttons();
+  }
+  /** Our microphone, if it is open */
+  microphone(): MediaStreamTrack | null { return this.media?.getAudioTracks().find((x) => x.readyState === 'live') ?? null; }
 
   receive(user: string, m: CallMessage): void {
     if (m.t === 'chat') { if (this.links.has(user)) this.line(this.ctx.nameOf(user), m.text); return; }
@@ -137,10 +149,11 @@ export class Calls {
   private async wake(here: string[]): Promise<void> {
     if (this.opening) return;
     if (!this.media && !this.refused && this.useful(here)) { await this.open(); this.give(); }
-    for (const track_ of this.media?.getTracks() ?? []) track_.enabled = wants(track_.kind as Kind);
+    for (const track_ of this.media?.getTracks() ?? []) track_.enabled = this.sends(track_.kind as Kind);
     this.awake = true;
     this.aloneSince = performance.now();
   }
+  private sends(kind: Kind): boolean { return wants(kind) && !(this.hushed && kind === 'audio'); }
   private async open(): Promise<void> {
     this.opening = true;
     const audio = wants('audio') && { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -167,7 +180,7 @@ export class Calls {
     if (lasting) this.media = null;
   }
   private async toggle(kind: Kind): Promise<void> {
-    if (this.opening) return;
+    if (this.opening || (this.hushed && kind === 'audio')) return;
     const has = this.media?.getTracks().find((x) => x.kind === kind), on = !has?.enabled;
     save(PREFERENCE[kind], on ? null : 'off');
     if (has) has.enabled = on;
@@ -196,7 +209,7 @@ export class Calls {
     const stream = user ? this.streams.get(user) : this.media;
     let node = this.tiles.get(user);
     if (!node) {
-      node = el('figure', { class: user ? 'tile' : 'tile own' }, el('video', { autoplay: true, playsInline: true, muted: !user }), el('figcaption', {}, user ? this.ctx.nameOf(user) : t('you')));
+      node = el('figure', { class: user ? 'tile' : 'tile own' }, el('video', { autoplay: true, playsInline: true, muted: !user || this.hushed }), el('figcaption', {}, user ? this.ctx.nameOf(user) : t('you')));
       this.tiles.set(user, node);
       $('call-tiles').append(node);
     }

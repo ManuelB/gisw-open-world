@@ -1,15 +1,19 @@
 // Players meet, talk and play in real browsers, with a local relay. Needs Google Chrome.
-// node e2e/run.mjs [folder for screenshots] [call|open|quiz|team|sport|quests]
+// node e2e/run.mjs [folder for screenshots] [parts to run, e.g. call,quiz]
 // The parts run at the same time, each in a private room of its own. CAMERA=file.mjpeg replaces the webcam.
+// PORT changes the ports. Statistics and feedback go to a key made for this run, never to the owner.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
+import { decrypt, getConversationKey } from 'nostr-tools/nip44';
+import { npubEncode } from 'nostr-tools/nip19';
+import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import { startRelay } from './relay.mjs';
 
-const OUT = process.argv[2] ?? 'e2e/output', ONLY = process.argv[3], PORT = Number(process.env.PORT ?? 5190), RELAY = Number(process.env.RELAY ?? 7460);
+const OUT = process.argv[2] ?? 'e2e/output', ONLY = process.argv[3]?.split(','), PORT = Number(process.env.PORT ?? 5190), RELAY = PORT + 2270, OWNER = generateSecretKey();
 mkdirSync(OUT, { recursive: true });
 const relay = startRelay(RELAY);
-const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}` }, stdio: 'pipe' });
+const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}`, VITE_ADMIN_KEY: npubEncode(getPublicKey(OWNER)) }, stdio: 'pipe' });
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { server.kill(); process.exit(1); });
 await new Promise((ok, no) => { server.stdout.on('data', (d) => String(d).includes('Local') && ok()); server.stderr.on('data', (d) => console.log(String(d))); server.on('exit', () => no(new Error('vite'))); });
 const ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.env.CAMERA ? [`--use-file-for-fake-video-capture=${process.env.CAMERA}`] : []),
@@ -19,6 +23,9 @@ const begin = async (page, name) => { if (name) await page.fill('#start-board in
 const put = (page, x, z, yaw = 0) => page.evaluate(([x, z, yaw]) => { Object.assign(game.me, { x, z, yaw }); game.view.yaw = yaw; }, [x, z, yaw]);
 const go = async (page, zone) => { await page.evaluate((z) => game.travel(z), zone); await page.waitForFunction((z) => game.zone.id === z, zone); await page.waitForTimeout(300); };
 const eventually = (page, fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
+
+/** All packets for the owner, opened */
+const received = () => [...relay.events.values()].filter((e) => e.kind === 4711).map((e) => { const inner = JSON.parse(decrypt(e.content, getConversationKey(OWNER, e.pubkey))); return { size: JSON.stringify(e).length, from: inner.pubkey, ...JSON.parse(inner.content) }; });
 
 const solve = async (page, until) => {
   while (Date.now() < until) {
@@ -175,6 +182,28 @@ const PARTS = {
   await c.close(); await thief.close();
   await eventually(a, () => game.others.size === 1, null, 40000);
   },
+  async invite({ a, b, check, player }) {
+  const guests = () => a.evaluate(() => game.quests.entries.filter((e) => e.fact.t === 'invite').length), arrived = (n) => eventually(a, (n) => game.quests.entries.filter((e) => e.fact.t === 'invite').length === n, n);
+  await a.click('#menu button:first-child'); await a.locator('.quest', { hasText: 'Bring Freunde mit' }).locator('button.primary').click();
+  const link = await a.inputValue('#panel input'), key = await a.evaluate(() => game.quests.key);
+  check('The link contains the public key', link.endsWith(`#von=${key}`), link.slice(0, 40)); await a.screenshot({ path: `${OUT}/invite.png` });
+  // The first guest comes while the other one is playing.
+  const c = await player('en-US', 'C', link);
+  check('Guests are told about it', /invited/.test(await c.textContent('#start-board'))); await c.screenshot({ path: `${OUT}/invited.png` });
+  check('Opening the page alone does not count', await guests() === 0);
+  await begin(c, 'Lama');
+  check('The first guest counts', await arrived(1)); check('… and the link is used up', await c.evaluate(() => !location.hash && !localStorage.getItem('gisw-open-world:invited-by')));
+  // The same guest again, and our own link in our own browser
+  await c.goto('about:blank'); await c.goto(link); await c.waitForSelector('#start-board input'); await c.click('#start-board button.primary'); await c.waitForSelector('#hud:not([hidden])'); await c.waitForTimeout(1500);
+  check('Nobody counts twice', await guests() === 1);
+  // The second one comes while nobody is there.
+  const page = a.url(); await a.goto('about:blank');
+  const d = await player('de-DE', 'D', link); await begin(d, 'Igel'); await eventually(d, () => !localStorage.getItem('gisw-open-world:invited-by'));
+  await a.goto(page); await a.waitForSelector('#start-board input'); await a.click('#start-board button.primary'); await a.waitForSelector('#hud:not([hidden])');
+  check('A guest who came in the meantime counts at the next start', await arrived(2)); check('Two guests finish the quest', await a.evaluate(() => game.quests.state.done.has('invite')));
+  check('Relays see neither key', [...relay.events.values()].filter((e) => e.kind === 4712).length >= 2 && [...relay.events.values()].every((e) => e.kind !== 4712 || !JSON.stringify(e).includes(key.slice(0, 20))));
+  await c.close(); await d.close();
+  },
   /** Networks that allow no direct connection: the browsers get no addresses from each other. */
   async detour({ a, b, check, player }) {
   const url = `http://localhost:${PORT}/#raum=TESTUMWEG2`, walled = () => {
@@ -200,6 +229,82 @@ const PARTS = {
   await c.close(); check('Who leaves disappears', await eventually(d, () => game.others.size === 0, null, 50000));
   await d.close();
   },
+  async feedback({ a, b, check, seen }) {
+  const talking = () => { const v = document.querySelector('.tile:not(.own) video'); return v?.videoWidth > 0 && v.currentTime > 0.5; };
+  await eventually(a, talking); await eventually(b, talking);
+  const chat = () => tracks.findLast((x) => x.kind === 'audio');
+  await a.evaluate(() => { game.view.yaw = 1.6 + 2 * Math.PI; game.view.pitch = 0.3; game.view.distance = 4.44; globalThis.beeps = 0; const start = OscillatorNode.prototype.start; OscillatorNode.prototype.start = function (...x) { beeps++; return start.apply(this, x); }; });
+  const open = (p) => p.click('#menu button[aria-label=Feedback]'), record = (p) => p.click('.feedback .record');
+  await open(a);
+  check('Nothing to send yet', await a.isDisabled('.feedback .primary'));
+  check('Says who gets it and for how long', /Betreiber.*KI.*100 Tagen.*keine Namen/.test(await a.textContent('.feedback')));
+  await record(a); await a.waitForSelector('.feedback .clock');
+  await a.waitForTimeout(2300);
+  check('While recording there are time and level', await a.evaluate(() => /^0:0[1-4]$/.test(document.querySelector('.clock').textContent)) && await eventually(a, () => parseFloat(document.querySelector('.level i').style.width) > 3));
+  await a.screenshot({ path: `${OUT}/feedback-recording.png` });
+  check('The others do not hear it', await a.evaluate(`(${chat})().enabled === false`));
+  check('… and are not recorded themselves', await a.evaluate(() => [...document.querySelectorAll('.tile video')].every((v) => v.muted)));
+  const before = await a.evaluate(() => [game.me.x, game.me.z]);
+  await a.keyboard.down('KeyW'); await a.waitForTimeout(400); await a.keyboard.up('KeyW'); await a.evaluate(() => game.panel.isOpen);
+  check('Keys do not walk', JSON.stringify(await a.evaluate(() => [game.me.x, game.me.z])) === JSON.stringify(before));
+  await record(a); await a.waitForSelector('.feedback audio');
+  check('The video chat goes on with the same microphone', await a.evaluate(`(${chat})().enabled && (${chat})().readyState === 'live' && asked === 1`) && await a.evaluate(() => [...document.querySelectorAll('.tile:not(.own) video')].every((v) => !v.muted)) && await b.evaluate(talking));
+  check('It can be listened to', await eventually(a, () => { const x = document.querySelector('.feedback audio'); return x.duration > 2 && x.duration < 6 && x.currentTime === 0; }) && await a.evaluate(async () => { const x = document.querySelector('.feedback audio'); await x.play(); await new Promise((ok) => setTimeout(ok, 600)); x.pause(); return x.currentTime > 0.2; }));
+  await a.click('.feedback .row button:not(.primary)');
+  check('… and deleted', await a.evaluate(() => !document.querySelector('.feedback audio') && document.querySelector('.feedback .primary').disabled));
+  // Whoever comes along during a recording has to wait.
+  await a.keyboard.press('Escape'); await put(b, -20, -20.5);
+  await eventually(a, () => document.querySelector('#call').hidden && tracks.every((x) => x.readyState === 'ended'));
+  await open(a); await record(a); await a.waitForSelector('.feedback .clock');
+  await put(b, -41.5, -20.5, -1.6); await a.waitForTimeout(2500);
+  const waits = await a.evaluate(() => document.querySelector('#call').hidden && tracks.filter((x) => x.readyState === 'live').length === 1);
+  await record(a); await a.waitForSelector('.feedback audio');
+  check('A video chat waits for the end of the recording', waits && await eventually(a, talking) && await eventually(b, talking));
+  await a.click('.feedback .row button:not(.primary)');
+  // Closing the panel ends the recording, but keeps what is there.
+  await record(a); await a.waitForSelector('.feedback .clock'); await a.waitForTimeout(3000);
+  await a.keyboard.press('Escape');
+  check('Closing the panel ends the recording', await eventually(a, `(${chat})().enabled`));
+  await open(a); await a.waitForSelector('.feedback audio');
+  await a.fill('.feedback textarea', 'Der Ball fliegt durch die Wand.\n<b>Größe</b> 🦓 “ok”'); await a.press('.feedback textarea', 'KeyW');
+  const text = await a.inputValue('.feedback textarea');
+  await a.screenshot({ path: `${OUT}/feedback.png` });
+  await a.setViewportSize({ width: 390, height: 780 }); await a.waitForTimeout(300); await a.screenshot({ path: `${OUT}/feedback-phone.png` });
+  check('Fits on a phone', await a.evaluate(() => { const r = document.querySelector('.feedback .primary').getBoundingClientRect(), m = document.querySelector('#menu').getBoundingClientRect(); return r.bottom <= innerHeight && m.left >= 0 && m.right <= innerWidth && document.querySelector('#panel .board').scrollWidth <= document.querySelector('#panel .board').clientWidth; }));
+  await a.click('.feedback .primary');
+  check('Says thank you when it has arrived', await eventually(a, () => /angekommen/.test(document.querySelector('#panel').textContent)));
+  await a.screenshot({ path: `${OUT}/feedback-thanks-phone.png` });
+  await a.setViewportSize({ width: 1100, height: 700 });
+  const mine = received().filter((p) => p.fb), head = mine.find((p) => p.fb.text === text), parts = mine.filter((p) => p.fb.id === head?.fb.id && 'data' in p.fb).sort((x, y) => x.fb.part - y.fb.part), about = head?.ev.find((e) => e.n === 'feedback_context')?.d;
+  check('The owner can read the text', !!head, JSON.stringify(head?.fb));
+  const sound = Buffer.concat(parts.map((p) => Buffer.from(p.fb.data, 'base64')));
+  check('… and hear the recording', sound.length > 1000 && sound.length === head?.fb.audio.bytes && await a.evaluate(async (data) => { const x = await new AudioContext().decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer), wave = x.getChannelData(0); return x.duration > 2 && x.numberOfChannels === 1 && wave.some((v) => Math.abs(v) > 0.05); }, sound.toString('base64')), `${sound.length} bytes`);
+  check('Sends the place for shots.mjs', about?.zone === 'campus' && about.x === -44 && about.z === -20.5 && about.yaw === 1.6 && about.pitch === 0.3 && about.dist === 4.4 && about.fps > 0, JSON.stringify(about));
+  check('… with browser, window and version', /^Chrome \d+, \w+$/.test(about?.browser) && about.window === '390x780' && typeof about.touch === 'boolean' && about.lang === 'de' && /^[0-9a-f]{7}$/.test(about.version));
+  check('No names, neither of the player nor of others', !JSON.stringify(mine).includes('Turbo Zebra') && !JSON.stringify(mine).includes(seen.id));
+  check('Every packet is small enough for the relays', Math.max(...mine.map((p) => p.size)) < 60000, String(Math.max(...mine.map((p) => p.size))));
+
+  // English, and offline: it waits in the browser and gets out on the next visit.
+  await open(b); await b.waitForSelector('.feedback .record');
+  await b.fill('.feedback textarea', 'The door is stuck'); await record(b); await b.waitForSelector('.feedback .clock'); await b.waitForTimeout(2500); await record(b); await b.waitForSelector('.feedback audio');
+  await b.screenshot({ path: `${OUT}/feedback-en.png` });
+  const has = () => received().some((p) => p.fb?.text === 'The door is stuck'), waiting = (p) => p.evaluate(async () => [Object.keys(localStorage).some((k) => k.endsWith(':feedback')), (await indexedDB.databases()).some((d) => d.name.endsWith(':feedback'))].join());
+  await b.evaluate(() => { const send = WebSocket.prototype.send; globalThis.cut = true; WebSocket.prototype.send = function (data) { if (!cut) send.call(this, data); }; Object.defineProperty(navigator, 'onLine', { get: () => false }); });
+  await b.click('.feedback .primary');
+  check('Without a network it is kept', await eventually(b, () => /as soon as/.test(document.querySelector('#panel').textContent)) && !has() && await waiting(b) === 'true,true');
+  await b.screenshot({ path: `${OUT}/feedback-later-en.png` });
+  await b.reload(); await b.click('#start-board button.primary');
+  for (const end = Date.now() + 15000; Date.now() < end && !(has() && await waiting(b) !== 'true,true'); await b.waitForTimeout(200));
+  check('… and sent on the next visit', has() && received().filter((p) => p.fb?.data).length > parts.length);
+  // Withdrawing deletes what is still waiting.
+  await b.evaluate(() => { WebSocket.prototype.send = () => {}; Object.defineProperty(navigator, 'onLine', { get: () => false }); });
+  await open(b); await b.fill('.feedback textarea', 'Forget this'); await b.click('.feedback .primary'); await eventually(b, () => /as soon as/.test(document.querySelector('#panel').textContent));
+  const waited = await waiting(b);
+  await b.keyboard.press('Escape'); await b.click('#menu button[aria-label=Settings]'); await b.click('#panel .danger');
+  await b.waitForSelector('#start-board input', { timeout: 30000 });
+  check('Withdrawing the consent deletes it', waited === 'true,true' && await waiting(b) === 'false,false' && !received().some((p) => p.fb?.text === 'Forget this'));
+  await begin(b, ''); await eventually(a, () => game.others.size === 1, null, 40000);
+  },
   async sport({ a, check }) {
   await go(a, 'gym');
   await a.waitForTimeout(200); await a.evaluate(() => game.panel.open('gym-squat'));
@@ -215,7 +320,8 @@ async function run(part, code) {
   let sockets = 0;
   const player = async (locale, name, url = `http://localhost:${PORT}/${code ? `#room=${code}` : ''}`, before) => {
     const context = await browser.newContext({ locale, viewport: { width: 1100, height: 700 }, permissions: ['camera', 'microphone'] }), page = await context.newPage();
-    await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
+    await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('gisw-open-world:videos', 'off'); }); // the learning videos have their own test
+    await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; if (!navigator.mediaDevices) return; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
     page.setDefaultTimeout(40000); // several windows with 3D take a while to load on a busy computer
     page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`${name}: ${m.text()}`); });
@@ -242,16 +348,17 @@ async function run(part, code) {
     await a.waitForTimeout(600);
     await a.screenshot({ path: `${OUT}/meet.png` });
     await PARTS[part]({ a, b, check, player, seen });
-    const before = await a.evaluate(() => game.others.size);
+    // This one player, because in some parts others leave at the same moment
+    const id = await b.evaluate(() => game.me.profile.id), here = (id) => [...game.others.values()].some((o) => o.profile?.id === id), there = await eventually(a, here, id, 40000);
     await b.close();
-    check('Whoever leaves disappears', await eventually(a, (n) => game.others.size === n - 1, before, 40000));
+    check('Whoever leaves disappears', there && await eventually(a, (id) => ![...game.others.values()].some((o) => o.profile?.id === id), id, 40000));
   } catch (error) {
     check('Test run', false, error.stack);
   }
   await browser.close();
   console.log(`\n${part}\n${lines.join('\n')}\n${errors.length ? `Console:\n${[...new Set(errors)].slice(0, 20).join('\n')}` : 'No errors in the console'}`);
 }
-await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || p === ONLY).map((p, i) => run(p, p === 'open' ? '' : 'TESTRAUM2' + 'ABCDEFGH'[i])));
+await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || ONLY.includes(p)).map((p, i) => run(p, p === 'open' ? '' : 'TESTRAUM2' + 'ABCDEFGH'[i])));
 server.kill();
 await relay.close();
 process.exit(failed ? 1 : 0);

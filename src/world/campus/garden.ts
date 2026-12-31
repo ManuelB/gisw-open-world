@@ -1,6 +1,7 @@
 import { seeded } from '../../games/questions';
 import { inside, type Point } from '../kit';
 import { area, nearest } from './mold';
+import { LOT_TREES } from './lots';
 import { closed, DOORS, ELEMENTARY, GYM_WALL, HALL, HILL, KIGA_TERRACE, KIGA_WALL, NEIGHBOUR, PLAN, PLANT, PLATFORMS, RAISED, ring, SCIENCE, TREES, UPPER_ROOF } from './plan';
 import type { Relief } from './relief';
 import { SPECIES, type Kind, type Tree } from './trees';
@@ -8,13 +9,13 @@ import { SPECIES, type Kind, type Tree } from './trees';
 const at = (kind: Kind, size: number, ...list: Point[]) => list.map(([x, z]) => ({ kind, size, x, z }));
 /** Trees that everybody at school knows, from the aerial picture */
 const KNOWN = [
-  ...at('ginkgo', 1, [-118.5, -27], [-117.3, -21], [-116.1, -15], [-114.9, -9], [-113.7, -3.5], [-107.4, -6.6], [-104.6, 1]), ...at('ginkgo', 0.86, [-121.6, -44.6], [-124.8, -56.5]),
+  ...at('ginkgo', 1, [-117.9, -23.4], [-116.8, -17.8], [-115.7, -12.2], [-114.5, -6.8], [-113.4, -1.6], [-107.4, -6.6], [-104.6, 1]), ...at('ginkgo', 0.86, [-127.4, -64.6], [-129.3, -73.4]),
   ...at('oak', 0.95, [-138, -70], [-136, -62], [-130, -72]), ...at('oak', 0.72, [-133, -29.6], [-130.6, -19.6], [-126, -11.6]), ...at('birch', 0.9, [-137.6, -26], [-136.4, -24.6], [-128.4, -64.4]),
   ...at('linden', 0.72, [-138.6, -114], [-137.4, -108.8], [-136.2, -103.6], [-135.2, -98.4], [-134.1, -93.4], [-132.9, -88.3]), ...at('linden', 1, [-156, -99.5], [-143, -82.4], [-139.8, -80], [-153.4, -88], [-157, -66], [-128, -131], [-132, -128], [-122.6, -137.4]),
   ...at('maple', 0.95, [-65, -119.4], [-63.8, -111.5]), ...at('locust', 0.95, [-62.8, -104.6], [-61.8, -97.6]), ...at('locust', 0.9, [-44, -85], [-39.6, -86], [-34, -89.4], [-29.6, -90.4]),
   ...at('conifer', 1, [-28, -78], [-22, -72.6], [-14.4, -81]), ...at('magnolia', 1.05, [-24.8, -63.6], [-22.6, -57.4]), ...at('maple', 0.9, [-20, -66], [-21.4, -49.6]),
-  ...at('oak', 1.12, [-19, -42.6], [8, -46.4], [13.4, -64.4]), ...at('linden', 0.8, [-30.4, -13], [8.6, -19.4]), ...at('oak', 0.8, [8.4, -108.4], [9.4, -99.4]),
-  ...at('maple', 1.02, [-114.6, 15.8], [-105.4, 15], [-107, 66], [-94.6, 70.6]), ...at('maple', 0.85, [-111.4, 24], [-109.6, 34], [-107.8, 44], [-106.1, 54]), ...at('maple', 1, [-82, 78.6], [-120.6, 40], [-118.4, 54]),
+  ...at('oak', 1.12, [-19, -42.6], [8, -46.4], [13.4, -64.4]), ...at('linden', 0.8, [-28.6, -12.4], [11.4, -20.6]), ...at('oak', 0.8, [8.4, -108.4], [9.4, -99.4]),
+  ...at('maple', 1.02, [-114.6, 15.8], [-105.4, 15], [-107, 66], [-94.6, 70.6]), ...at('maple', 0.6, ...LOT_TREES), ...at('maple', 1, [-82, 78.6], [-120.6, 40], [-118.4, 54]),
   ...at('oak', 0.75, [-78.4, 52], [-71, 53], [-63, 51.4]), ...at('linden', 0.8, [-55, 49.6], [-45, 48.4], [-35, 40.4], [-33.6, 30]),
   ...at('locust', 0.8, [-69, 25.4], [-46.4, 24.6], [-52.6, 35]), ...at('maple', 0.8, [-88.6, 9], [-87.6, 14.4], [-85, 24.4]), ...at('maple', 0.9, [-79, 72.4], [-67, 71.6], [-53, 67.8], [-40, 66]),
   ...at('conifer', 1.1, [40, -52], [46.4, -28.6], [51, -53]), ...at('oak', 1, [-9, -130.6], [-31, -150]), ...at('birch', 1, [-23.4, -80.8], [-17.6, -76.6]), ...at('ginkgo', 0.9, [-79.4, -128.4], [-74, -129.6]),
@@ -67,7 +68,7 @@ export function plantBeds(R: Relief): Beds {
   const row = (list: Low[], path: Point[], step: number, wide: number, size: number, tints: string[]) => { for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i]!, [bx, bz] = path[i + 1]!, l = Math.hypot(bx - ax, bz - az); for (let u = 0; u < l; u += step) { const x = ax + ((bx - ax) * u) / l + (r() - 0.5) * wide, z = az + ((bz - az) * u) / l + (r() - 0.5) * wide; if (!blocked(x, z)) list.push({ x, z, y: R.land(x, z) - 0.03, yaw: r() * 6.283, size: size * (0.75 + r() * 0.5), tint: pick(tints) }); } } };
   // In front of the main building in the west: dark hedge, in front of it golden grass below the ginkgos
   hedge([[-119.4, -26.4], [-112.2, 4.6]], 1.05); row(beds.reed, [[-121, -26.6], [-114, 5]], 0.55, 1.1, 0.95, golds);
-  hedge([[-121, -48.2], [-122.2, -53.4]], 0.95); hedge([[-123.6, -61.6], [-126, -73.4]], 0.95); row(beds.reed, [[-122.6, -47], [-124.2, -54]], 0.6, 0.9, 0.9, golds); row(beds.reed, [[-125.6, -62], [-128.4, -76]], 0.6, 0.9, 0.9, golds);
+  hedge([[-124.4, -63.2], [-126.4, -73.4]], 0.95); row(beds.reed, [[-125.6, -62], [-128.4, -76]], 0.6, 0.9, 0.9, golds);
   hedge([[-108.6, -9.4], [-78, -15.8]], 0.9); row(beds.bush, [[-107, -7.6], [-80, -13.2]], 1.6, 1, 0.9, [...reds, ...greens]);
   // Hedge above the football pitch, beds next to science and gym
   row(beds.reed, [[-61.8, -122], [-57.6, -101]], 0.8, 0.9, 1.2, golds); row(beds.bush, [[-62.8, -120], [-59.6, -104]], 2.2, 0.8, 0.9, [...reds, ...greens]);
@@ -76,10 +77,11 @@ export function plantBeds(R: Relief): Beds {
   row(beds.bush, [[-24.6, -41.6], [-26.6, -55], [-28.8, -69]], 1.7, 1.4, 1.05, [...reds, ...greens]); row(beds.reed, [[-25.4, -43], [-27.6, -57], [-30.6, -71]], 1.9, 1, 1, golds);
   row(beds.flowers, [[-49.6, -35.4], [-25.6, -40.4]], 0.9, 0.35, 0.55, ['#d8553f', '#e6a532', '#c9506f', '#e8d9b8']); hedge([[-31, -72.6], [-46.4, -78.2]], 0.85, false);
   // Entrance, kindergarten, elementary school
-  row(beds.bush, [[-46.2, -13.4], [-44.2, -10.6]], 0.9, 0.7, 0.7, greens); hedge([[-40.4, 6], [-38.6, 14]], 0.75, false); hedge([[-43, -7], [-42, -1.6]], 0.75, false);
-  row(beds.flowers, [[-28.6, -17.6], [-34.6, -16], [-34.8, -11.4], [-28.4, -9.8]], 0.8, 1.4, 0.6, ['#e6a532', '#d8553f', '#c9506f', '#e8d9b8']);
+  hedge([[-43.6, -7.6], [-40, 12.4]], 0.75, false);
+  row(beds.flowers, [[-28.9, -16.4], [-29.8, -12], [-28.7, -8]], 0.55, 0.8, 0.6, ['#e6a532', '#d8553f', '#c9506f', '#e8d9b8']);
   row(beds.bush, [[-129.2, -44], [-134.4, -47.4]], 1.5, 0.3, 0.8, ['#5f7a3a', '#7b3b52', '#6b8440']); row(beds.bush, [[-144.6, -54], [-143.8, -70]], 1.9, 0.5, 0.85, greens); row(beds.bush, [[-137.8, -21.6], [-134, -14.4], [-130.6, -9.6]], 1.8, 0.5, 0.8, [...greens, ...reds]);
-  row(beds.reed, [[-31, 14], [-2, 8.4]], 1.4, 0.8, 0.95, golds); row(beds.reed, [[3, -21], [14, -23]], 0.9, 2, 0.9, golds);
+  row(beds.reed, [[-33, 12.5], [-6, 7.3]], 1.4, 0.4, 0.8, golds); row(beds.reed, [[13.6, -24.4], [10, -16.4]], 0.8, 1.2, 0.8, golds);
+  row(beds.bush, [[-22.4, -12.9], [6.6, -19]], 1.7, 0.1, 0.42, greens); row(beds.bush, [[-71, 73.4], [-31, 66]], 2.3, 0.15, 0.42, greens);
   // Copse with the hidden clearing. The only gap in the hedge is in the east, away from the path.
   const { x, z } = SECRET, c: Point[] = Array.from({ length: 15 }, (_, i): Point => { const a = 1.95 + (i / 14) * 5.2; return [x + Math.sin(a) * 4, z + Math.cos(a) * 4]; });
   hedge(c, 1.9, true, ['#4e6b35', '#5a7439', '#486331']);

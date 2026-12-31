@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createIdentity, verify, type Identity } from '../src/identity';
 import { busReport, QUESTS, state } from '../src/quests/catalog';
-import { alike, Log, MINUTE, statement, type Entry, type Fact, type Shared, type Store, type Witness } from '../src/quests/log';
+import { invitedBy, openNote, sealNote } from '../src/quests/invites';
+import { alike, guestRef, Log, MINUTE, statement, type Entry, type Fact, type Shared, type Store, type Witness } from '../src/quests/log';
 import { fingerprint } from '../src/quests/photo';
 import { metres, nearest } from '../src/quests/where';
 import { readProfile, readWitness } from '../src/protocol';
@@ -124,10 +125,10 @@ describe('catalogue', () => {
 });
 
 describe('places and photos', () => {
-  it('finds the school, libraries and parks', () => {
+  it('finds libraries and parks, but not the school: nobody should bring a device there for a quest', () => {
     expect(metres(39, -77, 40, -77)).toBeCloseTo(111195, -2);
-    expect(nearest('school', 39.0105, -77.1769, 20).away).toBe(0);
-    expect(nearest('school', 38.89, -77.03, 20).away).toBeGreaterThan(10_000);
+    for (const kind of ['library', 'park'] as const) expect(nearest(kind, 39.0105, -77.1769, 20).away).toBeGreaterThan(100);
+    expect(QUESTS.some((q) => q.id === 'school')).toBe(false);
     expect(nearest('library', 39.01929, -77.2079, 15)).toEqual({ name: 'Potomac Library', away: 0 });
     // A bad signal does not turn into a visit.
     expect(nearest('library', 39.0105, -77.1769, 5000).away).toBeGreaterThan(1000);
@@ -145,5 +146,35 @@ describe('messages', () => {
     for (const bad of [{ key: 'x', proof: sig, stars: 3 }, { key: me.key, proof: 'x', stars: 3 }, { key: me.key, proof: sig, stars: 1000 }, { key: me.key }]) expect(readProfile({ ...base, ...bad })).toEqual(base);
     expect(readWitness({ kind: 'team', ref: 'r', at: 5, sig })).toEqual({ kind: 'team', ref: 'r', at: 5, sig });
     for (const bad of [null, { kind: 'x', ref: 'r', at: 5, sig }, { kind: 'team', ref: '', at: 5, sig }, { kind: 'team', ref: 'r', at: 'now', sig }, { kind: 'team', ref: 'r', at: 5, sig: 'kurz' }]) expect(readWitness(bad)).toBeNull();
+  });
+});
+
+describe('invitations', () => {
+  const invite = async (host: Identity, guest: Identity, at: number): Promise<Fact> => ({ t: 'invite', ref: guestRef(guest.key), witnesses: [await witness(guest, 'invite', guestRef(guest.key), host.key, at)] });
+  it('are done when two different people have come', async () => {
+    const { me, log } = await fresh(), [anna, ben] = [await createIdentity(), await createIdentity()];
+    expect(await log.add(await invite(me, anna, T0 + 1), T0 + DAY, true)).toBeNull();
+    expect(await log.add(await invite(me, anna, T0 + 2), T0 + DAY, true)).toBe('counted already');
+    expect(state(log.entries).done.has('invite')).toBe(false);
+    expect(await log.add(await invite(me, ben, T0 + DAY), T0 + 9 * DAY, true)).toBeNull(); // came while we were away
+    expect(state(log.entries).done.has('invite')).toBe(true);
+  });
+  it('do not count for ourselves, for others, twice under another name or after a long time', async () => {
+    const { me, log } = await fresh(), [guest, other] = [await createIdentity(), await createIdentity()], good = await invite(me, guest, T0) as Extract<Fact, { t: 'invite' }>;
+    expect(await log.add(await invite(me, me, T0), T0 + 1, true)).toBe('witnesses');
+    expect(await log.add(await invite(other, guest, T0), T0 + 1, true)).toBe('witnesses');
+    expect(await log.add({ ...good, ref: guestRef(other.key) }, T0 + 1, true)).toBe('witnesses');
+    expect(await log.add(good, T0 + 60 * DAY, true)).toBe('witnesses');
+  });
+  it('reads links and notes, and only with the right key', async () => {
+    const [host, other, guest] = [await createIdentity(), await createIdentity(), await createIdentity()], note = { by: guest.key, at: T0, sig: 'x' };
+    expect(invitedBy(`#von=${host.key}`)).toBe(host.key);
+    expect(invitedBy(`#from=${host.key}`)).toBe(host.key);
+    for (const hash of ['', '#raum=ABCDEFGHJK', '#von=abc', `#von=${host.key}&x=1`]) expect(invitedBy(hash)).toBeNull();
+    const sealed = await sealNote(host.key, note);
+    expect(sealed).not.toContain(guest.key);
+    expect(await openNote(host.key, sealed)).toEqual(note);
+    expect(await openNote(other.key, sealed)).toBeNull();
+    expect(await openNote(host.key, 'nonsense')).toBeNull();
   });
 });

@@ -11,7 +11,7 @@ const ACTIONS: readonly string[] = ['pos', 'wave', 'game', 'call', 'quest'] sati
 type Part = [action: string, data: unknown, to: string[] | 0];
 /** Sender, running number, profile, goodbye, positions with the time to wait before showing them, messages */
 interface Packet { f: string; n: number; hi?: Profile; bye?: 1; p?: [number, unknown][]; m?: Part[] }
-interface Peer { key: string; since: number; seen: number; n: number; on: boolean; profile: unknown; at: unknown }
+interface Peer { key: string; since: number; seen: number; n: number; on: boolean; profile: unknown; at: unknown; /** Messages that came before this side had begun */ early: Part[] }
 type Socket = Pick<WebSocket, 'readyState' | 'send' | 'addEventListener'>;
 export interface Host {
   self: string;
@@ -102,6 +102,7 @@ export class Detour {
       peer.on = true;
       this.host.came(user, peer.profile);
       if (peer.at) this.host.receive('pos', user, peer.at);
+      this.pass(user, peer.early.splice(0));
     }
     this.flush();
   }
@@ -166,19 +167,20 @@ export class Detour {
     // Whoever used the name first keeps it, and nobody can speak for a player with a direct connection.
     if (peer ? peer.key !== event.pubkey : this.peers.size >= MAX_PEERS) return;
     if (packet.bye) { this.peers.delete(user); if (peer?.on) this.host.left(user); return; }
-    if (!peer) { this.peers.set(user, (peer = { key: event.pubkey, since: now, seen: now, n: 0, on: false, profile: null, at: null })); this.greet = true; }
+    if (!peer) { this.peers.set(user, (peer = { key: event.pubkey, since: now, seen: now, n: 0, on: false, profile: null, at: null, early: [] })); this.greet = true; }
     peer.seen = now;
     if (packet.hi) { peer.profile = packet.hi; if (peer.on) this.host.came(user, packet.hi); }
     const fresh = packet.n! > peer.n;
     peer.n = Math.max(peer.n, packet.n!);
     const steps = Array.isArray(packet.p) ? packet.p.slice(0, MAX_STEPS).filter(Array.isArray) : [];
     if (fresh && steps.length) peer.at = steps.at(-1)![1];
-    if (!peer.on || this.host.direct(user)) return;
-    const pass = (action: string, data: unknown) => { if (!this.closed && this.has(user) && !this.host.direct(user)) this.host.receive(action as Action, user, data); };
-    if (fresh) for (const [after, data] of steps) setTimeout(pass, Math.min(1500, Math.max(0, Number(after) || 0)), 'pos', data);
-    for (const part of Array.isArray(packet.m) ? packet.m.slice(0, MAX_PARTS) : []) {
-      if (!Array.isArray(part) || part[0] === 'pos' || !ACTIONS.includes(part[0])) continue;
-      if (part[2] === 0 || (Array.isArray(part[2]) && part[2].includes(this.host.self))) pass(part[0], part[1]);
-    }
+    if (this.host.direct(user)) return;
+    const parts = (Array.isArray(packet.m) ? packet.m.slice(0, MAX_PARTS) : []).filter((part) => Array.isArray(part) && part[0] !== 'pos' && ACTIONS.includes(part[0]) && (part[2] === 0 || (Array.isArray(part[2]) && part[2].includes(this.host.self))));
+    if (!peer.on) { peer.early = [...peer.early, ...parts].slice(-MAX_PARTS); return; }
+    if (fresh) for (const [after, data] of steps) setTimeout(() => this.pass(user, [['pos', data, 0]]), Math.min(1500, Math.max(0, Number(after) || 0)));
+    this.pass(user, parts);
+  }
+  private pass(user: string, parts: Part[]): void {
+    for (const [action, data] of parts) if (!this.closed && this.has(user) && !this.host.direct(user)) this.host.receive(action as Action, user, data);
   }
 }

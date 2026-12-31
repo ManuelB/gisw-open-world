@@ -151,7 +151,7 @@ export class Mold {
   face(a: Point, b: Point): Face { return new Face(this, a, b); }
 
   get triangles(): number { let n = 0; for (const lot of this.lots.values()) n += lot.i.length / 3; return n; }
-  pour(group: THREE.Object3D, o: { cast?: boolean; name?: string } = {}): THREE.Mesh[] {
+  pour(group: THREE.Object3D, o: { cast?: boolean | ((m: THREE.Material) => boolean); name?: string } = {}): THREE.Mesh[] {
     const made: THREE.Mesh[] = [];
     for (const [material, lot] of this.lots) {
       const geometry = new THREE.BufferGeometry();
@@ -159,7 +159,7 @@ export class Mold {
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(lot.uv, 2)); geometry.setAttribute('color', new THREE.Float32BufferAttribute(lot.c, 3));
       geometry.setIndex(lot.i);
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.castShadow = (o.cast ?? true) && !material.userData.noShadow;
+      mesh.castShadow = (typeof o.cast === 'function' ? o.cast(material) : o.cast ?? true) && !material.userData.noShadow;
       mesh.receiveShadow = !material.userData.noReceive;
       mesh.name = o.name ?? '';
       mesh.renderOrder = (material.userData.order as number | undefined) ?? 0;

@@ -47,6 +47,17 @@ describe('the detour through the relays', () => {
     expect(b.log).toContain('call anna {"t":"chat","text":"Hallo"}'); expect(b.log.join()).not.toContain('wave'); expect(b.log.at(-1)).toBe('pos anna [0,3,3]');
     expect(JSON.stringify(relay.events)).not.toMatch(/anna|Hallo/);
   });
+  it('keeps messages for somebody who is not ready yet', async () => {
+    const relay = new Relay(), a = await player('anna', [relay]);
+    await wait(500);
+    const b = await player('ben', [relay]);
+    b.linked.add('anna'); await wait(4000); b.linked.delete('anna'); // Ben still believes in the direct connection
+    await wait(2500);
+    a.detour.send('call', { t: 'here', on: true }, ['ben']); await wait(1000);
+    expect(b.log).toEqual([]);
+    await wait(5000);
+    expect(b.log).toContain('call anna {"t":"here","on":true}');
+  });
   it('stays silent when everybody has a direct connection', async () => {
     const relay = new Relay(), a = await player('anna', [relay]), b = await player('ben', [relay]);
     a.linked.add('ben'); b.linked.add('anna');
