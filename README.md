@@ -68,6 +68,7 @@ node e2e/videos.mjs <url> show     # walk to a thing and away again; `reach` che
 
 # the film that explains the game: voices, stand-ins for the webcams, recording, cut
 film/voice.sh <folder>; node film/webcams.mjs <url> <folder>; node film/record.mjs <folder> de; python3 film/cut.py <folder> de
+node film/thumbnail.mjs <url> <folder> de   # its picture on YouTube
 # afterwards upload the German one to YouTube again and put its new address into FILM in src/main.ts
 
 # the films of the exercises in the gym, needed again when the characters or their movements change

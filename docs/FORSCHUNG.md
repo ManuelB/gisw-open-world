@@ -38,4 +38,17 @@ Stand: 31.12.2026. Ausgewertet wurden überwiegend die Zusammenfassungen, nur ei
 
 **Lücke:** Eine kontrollierte Studie, dass Müll-Apps die Menge an Müll senken, wurde nicht gefunden.
 
+## Was bringt Leute dazu, auf ein Video zu klicken?
+
+Kontrollierte Versuche, die den Einfluss einzelner Merkmale auf Klicks messen, wurden nicht gefunden. Die Quellen sind meist Beobachtungen: Sie zeigen, was beliebte Bilder gemeinsam haben, nicht, was sie beliebt macht.
+
+| Quelle | Aussage | Im Vorschaubild des Erklärfilms |
+|---|---|---|
+| [Bakhshi, Shamma, Gilbert 2014](https://doi.org/10.1145/2556288.2557403), 1,1 Millionen Instagram-Fotos, nach der [Mitteilung der Hochschule](https://www.news.gatech.edu/news/2014/03/20/face-it-instagram-pictures-faces-are-more-popular) | Fotos mit Gesichtern bekommen um 38 % eher ein „Gefällt mir“. | zwei große Gesichter |
+| [vidIQ 2026](https://vidiq.com/research/youtube-thumbnail-study/), 500 besonders erfolgreiche Vorschaubilder, Anbieter von YouTube-Werkzeugen | 69 % zeigen ein Gesicht, bei den 50 erfolgreichsten 80 %. Übertriebene Grimassen haben nur 5 %. | fröhlich, aber keine Grimasse |
+| [Bericht über 300.000 Videos](https://www.searchenginejournal.com/do-faces-help-youtube-thumbnails-heres-what-the-data-says/563944/) | Im Mittel kein Unterschied mit und ohne Gesicht. **Widerspricht den beiden oberen Quellen.** | Gesichter sind kein Garant. |
+| [YouTube](https://blog.youtube/news-and-events/thumbnails-your-videos-billboard-on?hl=en) | Das Bild soll zeigen, was im Video vorkommt. | nur Figuren und Campus aus dem Spiel |
+
+Kurzer Text, kräftige Farben und der helle Rand um die Figuren folgen üblicher Gestaltung, nicht einem Nachweis. Geprüft wurde, dass alles auch bei 168 × 94 Punkten lesbar ist. Das Bild entsteht mit `film/thumbnail.mjs`.
+
 Die Angaben mit medizinischem oder psychologischem Bezug stammen überwiegend aus PubMed.
