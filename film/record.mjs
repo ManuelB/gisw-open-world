@@ -1,4 +1,4 @@
-// Records the film that explains the game, in one language: several players in real browsers, with a local relay.
+// Records the film that explains the game, in one language (one after the other): several players in real browsers, with a local relay.
 // First film/voice.sh <folder>, then: node film/record.mjs <folder> <de|en> [scene,scene]   and   python3 film/cut.py <folder> <de|en>
 // <folder>/cam-a.mjpeg … cam-c.mjpeg stand in for the webcams, so that no real person can be seen.
 import { spawn, execFileSync } from 'node:child_process';
@@ -9,7 +9,7 @@ import { SCENES } from './scenes.mjs';
 
 const [DIR, LANG, ONLY] = process.argv.slice(2), DE = LANG === 'de', PORT = DE ? 5191 : 5192, RELAY = DE ? 7461 : 7462, W = 1280, H = 720;
 const relay = startRelay(RELAY), script = JSON.parse(readFileSync(new URL('script.json', import.meta.url), 'utf8'));
-const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort', '--cacheDir', `node_modules/.vite-film-${LANG}`], { env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}` }, stdio: 'pipe' });
+const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}` }, stdio: 'pipe' });
 await new Promise((ok, no) => { server.stdout.on('data', (d) => String(d).includes('Local') && ok()); server.stderr.on('data', (d) => console.log(String(d))); server.on('exit', () => no(new Error('vite'))); });
 
 const browsers = [];
