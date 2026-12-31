@@ -29,8 +29,31 @@ await b.waitForTimeout(500); await b.screenshot({ path: `${out}/phone.png` });
 await a.click('#menu button:nth-child(1)'); await a.click('.modes button:nth-child(5)'); await a.waitForTimeout(600);
 await a.keyboard.down('KeyW'); await a.waitForTimeout(2600); await a.keyboard.up('KeyW');
 await a.screenshot({ path: `${out}/walk.png` });
-await a.click('#menu button:nth-child(2)'); await a.waitForTimeout(5000);
-check('Leaderboard opens', true, (await a.textContent('.ranks + p')) || 'has entries'); await a.keyboard.press('Escape');
+if (process.argv[4] === 'score') await score(); // sends a real result to the public leaderboard and deletes it again
+async function score() {
+  await a.click('#menu button:nth-child(1)'); await a.click('.modes button:nth-child(3)'); await a.waitForTimeout(900);
+  const at = () => a.evaluate(() => { const p = document.querySelector('#prompt'); return !p.hidden && /Mathe/.test(p.textContent); });
+  const step = async (key, ms) => { await a.keyboard.down(key); await a.waitForTimeout(ms); await a.keyboard.up(key); await a.waitForTimeout(80); };
+  await step('KeyW', 500); // the camera follows, so walking left bends back towards the door
+  for (let i = 0; i < 16 && !(await at()); i++) await step(i < 6 ? 'KeyA' : 'KeyW', 120);
+  const there = await at();
+  check('Walking to the maths game', there);
+  if (!there) return;
+  await a.keyboard.press('KeyE'); await a.click('.modes .primary'); await a.waitForSelector('.question span');
+  for (const until = Date.now() + 6000; Date.now() < until; await a.waitForTimeout(400)) await a.evaluate(() => {
+    const m = /^(\d+) (.) (\d+)$/.exec(document.querySelector('.question span')?.textContent ?? '');
+    if (!m || document.querySelector('.answers .right')) return;
+    const [x, y] = [Number(m[1]), Number(m[3])], v = { '+': x + y, '−': x - y, '·': x * y, ':': x / y }[m[2]];
+    [...document.querySelectorAll('.answers button')].find((q) => q.textContent === String(v))?.click();
+  });
+  const me = await a.textContent('#me'), row = (p, sel) => p.waitForFunction((id) => [...document.querySelectorAll('.ranks li')].some((li) => li.textContent.includes(id)), me.slice(-5), { timeout: sel }).then(() => true, () => false);
+  await a.waitForSelector('#panel h3', { timeout: 75000 });
+  check('The result is on the public leaderboard', await row(a, 20000), await a.evaluate(() => [...document.querySelectorAll('.ranks')].map((r) => r.innerText.replace(/\n/g, ' ')).join(' | ')));
+  await a.screenshot({ path: `${out}/leaderboard.png` });
+  await a.keyboard.press('Escape'); await a.click('#menu button:nth-child(3)'); await a.click('#panel .danger');
+  await a.waitForSelector('#start-board button.primary');
+  check('Consent is withdrawn', true);
+}
 console.log(errors.length ? `Console:\n${[...new Set(errors)].join('\n')}` : 'No errors in the console');
 await Promise.all(browsers.map((x) => x.close()));
 process.exit(failed ? 1 : 0);
