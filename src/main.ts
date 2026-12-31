@@ -9,6 +9,7 @@ import { ANIMS, Avatar } from './avatar';
 import { Calls } from './call';
 import { firstLook, lookPicker } from './look-picker';
 import { STATIONS } from './games/stations';
+import { Videos } from './learn/videos';
 import { Mascot } from './mascot';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
@@ -299,6 +300,7 @@ function drawStick(): void {
 }
 
 let near: Spot | null = null;
+const videos = new Videos(() => $('world').focus());
 function use(): void {
   if (!near || panel.isOpen || travelling) return;
   if (near.to) void travel(near.to);
@@ -427,13 +429,14 @@ function frame(now: number): void {
     along.setFromMatrixColumn(sun.shadow.camera.matrixWorld, 1); at.addScaledVector(along, Math.round(at.dot(along) / pixel) * pixel - at.dot(along));
     sun.position.set(at.x + fx, at.y + fy, at.z + fz);
   }
+  videos.follow(camera, renderer);
   renderer.render(scene, camera);
 
   // The more people, the fewer messages from each. Standing still costs next to nothing.
   const position: Position = { zone: place, x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase }, key = JSON.stringify([place, me.x.toFixed(2), me.z.toFixed(2), me.yaw.toFixed(1), anim, me.phase.toFixed(1)]);
   const pause = Math.max(110, others.size * 9);
   if (now - sentAt > (key === sentKey ? 2500 : pause)) { net.position(position); sentAt = now; sentKey = key; }
-  if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); }
+  if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); videos.tick(now, zone, me, !!near || travelling || !$('panel').hidden, calls.active); }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -522,6 +525,7 @@ function settings(): void {
   simplePanel(`⚙️ ${t('settings')}`,
     el('div', { class: 'row' }, el('button', { onclick: () => film() }, `🎬 ${say('Erklärvideo ansehen', 'Watch the video')}`)),
     toggle(t('sound'), soundOn(), setSound),
+    toggle(t('videos'), videos.allowed === true, (value) => { videos.allowed = value; }),
     toggle(t('dnd'), dnd, (value) => { dnd = value; save('dnd', value ? 'on' : null); }),
     el('div', { class: 'group' }, el('h3', {}, t('privateRoom')), el('p', { class: 'dim' }, t('privateText')), el('div', { class: 'row' },
       ...(roomCode() ? [el('button', { class: 'primary', onclick: link }, t('copyLink')), el('button', { onclick: () => go('') }, t('publicRoom'))]
@@ -549,6 +553,7 @@ function startScreen(): void {
 async function start(name: string, look: number): Promise<void> {
   save('name', name || null);
   save('look', String(look));
+  if (!hasConsent()) videos.allowed ??= true; // the start board has just told them
   play('tick'); // unlocks sound while the click counts
   const [id] = await Promise.all([agree(name), quests.open()]);
   me.profile = { name, id, look };
@@ -619,5 +624,5 @@ async function boot(): Promise<void> {
   addEventListener('hashchange', () => location.reload());
   addEventListener('pagehide', () => { calls.end(); void net.leave(); });
 }
-if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, quests, book, questById, CIRCLE, travel, view, get zone() { return zone; }, renderer: () => renderer, scene } }); // for the end-to-end test
+if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, quests, book, videos, questById, CIRCLE, travel, view, get zone() { return zone; }, renderer: () => renderer, scene } }); // for the end-to-end test
 void boot();

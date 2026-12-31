@@ -62,7 +62,7 @@ export async function withdraw(): Promise<void> {
     removals = JSON.parse(localStorage.getItem(`cm:${OWNER.app}:scores-outbox`) ?? '[]');
   }
   tracker?.consent(false);
-  for (const key of ['consent', 'id', 'name', 'look', 'sound', 'dnd', 'mic', 'cam', 'quests', 'pinned', 'film', 'bus-to', 'bus-from']) save(key, null);
+  for (const key of ['consent', 'id', 'name', 'look', 'sound', 'dnd', 'videos', 'mic', 'cam', 'quests', 'pinned', 'film', 'bus-to', 'bus-from']) save(key, null);
   await forgetIdentity();
   // The SDK is content with one relay. A removal has to reach every relay that may hold the entry, and there is no next visit.
   if (removals.length) await Promise.all((TEST_RELAYS?.split(',') ?? STATISTICS).map((url) => tell(url, removals)));

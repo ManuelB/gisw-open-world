@@ -14,8 +14,8 @@ const TEXTS = {
   newLook: ['Anderes Aussehen', 'Change look'],
   play: ['Statistik erlauben und spielen', 'Allow statistics and play'],
   consent: [
-    'Mit dem Klick erlaubst du verschlüsselte Statistik für den Betreiber: Räume, Spiele, Punkte, Abenteuer-Quests, Spielzeit, Gerätetyp, Fehler. Kein Name, Chat, Bild oder Ton. {0} Unter 16? Frag deine Eltern.',
-    'By clicking you allow encrypted statistics for the operator: rooms, games, points, adventure quests, playing time, type of device, errors. No name, chat, picture or sound. {0} Under 16? Ask your parents.',
+    'Mit dem Klick erlaubst du verschlüsselte Statistik für den Betreiber: Räume, Spiele, Punkte, Abenteuer-Quests, Spielzeit, Gerätetyp, Fehler. Kein Name, Chat, Bild oder Ton. {0} An vielen Dingen laufen Lernvideos von YouTube, das dabei deine IP-Adresse erfährt (abschaltbar). Unter 16? Frag deine Eltern.',
+    'By clicking you allow encrypted statistics for the operator: rooms, games, points, adventure quests, playing time, type of device, errors. No name, chat, picture or sound. {0} Many things show learning videos from YouTube, which then gets your IP address (can be turned off). Under 16? Ask your parents.',
   ],
   talkNear: ['Kommst du anderen nahe, startet ein Videochat.', 'When you get close to others, a video chat starts.'],
   talkAsk: ['Ein Videochat startet erst, wenn beide auf „Videochat“ tippen.', 'A video chat only starts when both of you press “Video chat”.'],
@@ -68,7 +68,7 @@ const TEXTS = {
   camFail: ['Die Kamera lässt sich nicht starten. Prüfe, ob der Browser sie benutzen darf.', 'The camera could not be started. Check that the browser may use it.'],
   camNoBody: ['Geh zurück, bis dein ganzer Körper im Bild ist', 'Step back until your whole body is in the picture'], camReady: ['Du bist gut zu sehen', 'We can see you well'],
   // settings
-  sound: ['Ton', 'Sound'], dnd: ['Nicht stören: Videochat startet nicht von selbst', 'Do not disturb: video chat does not start by itself'],
+  sound: ['Ton', 'Sound'], videos: ['Lernvideos (YouTube)', 'Learning videos (YouTube)'], dnd: ['Nicht stören: Videochat startet nicht von selbst', 'Do not disturb: video chat does not start by itself'],
   privateRoom: ['Eigener Raum für deine Klasse', 'Private room for your class'], privateText: ['Nur wer den Link hat, kommt hinein. Alle anderen bleiben auf dem öffentlichen Campus.', 'Only people with the link can enter. Everyone else stays on the public campus.'],
   createRoom: ['Eigenen Raum öffnen', 'Open a private room'], copyLink: ['Link kopieren', 'Copy link'], copied: ['Link kopiert', 'Link copied'], publicRoom: ['Zurück zum öffentlichen Campus', 'Back to the public campus'],
   withdraw: ['Zustimmung zurückziehen und Daten löschen', 'Withdraw consent and delete data'], withdrawText: ['Löscht Schlüssel, Quests und Einstellungen in diesem Browser, nimmt deine Ergebnisse aus der Bestenliste und beendet das Spiel.', 'Deletes the keys, quests and settings in this browser, takes your results off the leaderboard and ends the game.'],
