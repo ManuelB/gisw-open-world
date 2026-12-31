@@ -20,7 +20,7 @@ async function player(cam, name, look, viewport = { width: W, height: H }) {
     '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--mute-audio'] });
   browsers.push(browser);
   const context = await browser.newContext({ locale: DE ? 'de-DE' : 'en-US', viewport, permissions: ['camera', 'microphone', 'geolocation'], geolocation: { latitude: 39.0103, longitude: -77.1772, accuracy: 8 }, reducedMotion: 'no-preference' });
-  await context.addInitScript(([look]) => { if (look) localStorage.setItem('gisw-open-world:look', look); localStorage.setItem('gisw-open-world:film', 'offered'); }, [look && JSON.stringify(look)]);
+  await context.addInitScript(([look]) => { if (look) localStorage.setItem('gisw-open-world:look', look); localStorage.setItem('gisw-open-world:film', 'offered'); localStorage.setItem('gisw-open-world:videos', 'off'); }, [look && JSON.stringify(look)]);
   const page = await context.newPage();
   page.on('pageerror', (e) => console.log(cam, e.message));
   await page.goto(`http://localhost:${PORT}/#${DE ? 'raum' : 'room'}=${DE ? 'FXMDE23456' : 'FXMEN23456'}`);
