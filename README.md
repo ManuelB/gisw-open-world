@@ -15,7 +15,7 @@ Every game can be played alone, against each other or together towards a team go
 
 ## Quests
 
-The quest book holds 25 quests. The story about a little griffin opens chapter by chapter with points from the mini games and feathers hidden in every place; some quests need two or three players. Others happen in real life: brushing teeth for a week, reading ten times ten minutes, five activities on Seesaw, timing the school bus, picking up litter, visiting a library. [What research says about this](docs/FORSCHUNG.md) (German).
+The quest book holds 25 quests. The story about the griffin opens chapter by chapter with points from the mini games and feathers hidden in every place; some quests need two or three players. Others happen in real life: brushing teeth for a week, reading ten times ten minutes, five activities on Seesaw, timing the school bus, picking up litter, visiting a library. [What research says about this](docs/FORSCHUNG.md) (German).
 
 - **Bound to the player.** Every browser creates a key that cannot be read out. All entries are signed with it and chained, so quests copied from somebody else are worth nothing. Tasks for several players need the signed confirmation of the others. This also means that quests cannot be moved to another device.
 - **Private.** Everyday quests, photos, places and bus times never leave the device. Of a litter photo only a fingerprint of 64 bits is kept.
@@ -25,7 +25,7 @@ The quest book holds 25 quests. The story about a little griffin opens chapter b
 
 - **No server.** Public [Nostr](https://nostr.com) relays introduce the browsers to each other ([Trystero](https://github.com/dmotz/trystero)), after that they talk directly through WebRTC. From nine players on, messages hop from player to player instead of everyone being connected to everyone.
 - **Campus.** Buildings, paths, fields and trees come from [OpenStreetMap](https://www.openstreetmap.org/#map=18/39.010535/-77.176949). `scripts/osm.mjs` turns an extract into `src/world/osm.json`. The hills come from the elevation data of the U.S. Geological Survey (public domain). Facades, stairs and playgrounds follow photos.
-- **Characters.** Children and the griffin are sculpted by our own scripts in `src/avatar/sculpt`, walking and running use recorded movements by Quaternius. One number holds the whole appearance.
+- **Characters.** Children and the griffin are sculpted by our own scripts in `src/avatar/sculpt`, the griffin after the plush costume of the school's mascot. Walking and running use recorded movements by Quaternius. One number holds the whole appearance.
 - **Rooms.** Modelled after photos on the school's website, including the [pictures of the opening in 1975](https://giswashington.org/historical-photos-documents.html). They give an impression and are not true to scale. The photos themselves are not part of the game or this repository.
 - **Motion tracking.** [MediaPipe](https://ai.google.dev/edge/mediapipe) runs in the browser. The picture is not sent anywhere.
 - **Statistics and leaderboards.** [Crypto Manager](https://github.com/ManuelB/crypto-manager). Only on manuelb.github.io, so that copies of this repository send nothing to its owner.

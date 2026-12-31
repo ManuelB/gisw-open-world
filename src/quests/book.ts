@@ -15,7 +15,7 @@ const TRACKS: [Track, string, string][] = [
 ];
 const CHAPTERS = [say('Ankommen', 'Arriving'), say('Wissen sammeln', 'Gathering knowledge'), say('Zusammen', 'Together'), say('Meisterschaft', 'Mastery')];
 const INTRO: Record<Track, string> = {
-  story: say('Hilf dem kleinen Greif. Zwei geschaffte Quests öffnen das nächste Kapitel.', 'Help the little griffin. Two finished quests open the next chapter.'),
+  story: say('Hilf dem Greif. Zwei geschaffte Quests öffnen das nächste Kapitel.', 'Help the griffin. Two finished quests open the next chapter.'),
   care: say('Quests, die anderen helfen. Du suchst dir aus, was dir wichtig ist.', 'Quests that help others. You choose what matters to you.'),
   life: say('Hier zählt Ehrlichkeit. Nur du siehst, was du abhakst. Verpasste Tage sind nicht schlimm, mach einfach weiter.', 'Honesty counts here. Only you can see what you tick off. Missed days do not matter, just carry on.'),
   out: say('Nimm immer eine erwachsene Person mit. Schau unterwegs auf den Weg, nicht auf das Handy. Dein Standort bleibt auf deinem Gerät.', 'Always take an adult with you. Watch your way, not your phone. Your location stays on your device.'),

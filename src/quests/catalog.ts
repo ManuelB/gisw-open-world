@@ -44,7 +44,7 @@ export const QUESTS: Quest[] = [
     count: (f) => points(f, () => true), why: GAMIFICATION, source: GAMIFICATION_LINK },
   { id: 'hello', track: 'story', chapter: 1, icon: '👋', goal: 2, together: 2, title: say('Hallo zusammen', 'Hello everyone'), text: say('Wink zwei verschiedenen Leuten zu.', 'Wave at two different people.'),
     count: (f) => people(f, 'wave'), why: say('Sich verbunden zu fühlen ist einer der drei Gründe, warum Spiele Freude machen.', 'Feeling connected is one of three reasons why games are fun.'), source: 'https://doi.org/10.1007/s11031-006-9051-8' },
-  { id: 'feathers-3', track: 'story', chapter: 1, icon: '🪶', goal: 3, title: say('Greifs verlorene Federn', "The griffin's lost feathers"), text: say('Der kleine Greif hat Federn verloren. Finde drei. Schau auch oben, hinten und da, wo etwas nicht hinpasst.', 'The little griffin has lost feathers. Find three. Look up, look behind things, and look where something does not belong.'),
+  { id: 'feathers-3', track: 'story', chapter: 1, icon: '🪶', goal: 3, title: say('Greifs verlorene Federn', "The griffin's lost feathers"), text: say('Der Greif hat Federn verloren. Finde drei. Schau auch oben, hinten und da, wo etwas nicht hinpasst.', 'The griffin has lost feathers. Find three. Look up, look behind things, and look where something does not belong.'),
     count: (f) => f.filter((x) => x.t === 'find').length, why: CURIOUS, source: CURIOUS_LINK },
   // 2: knowledge
   { id: 'math', track: 'story', chapter: 2, icon: '➗', goal: 500, title: say('Zahlenfutter', 'Number crunch'), text: say('Sammle 500 Punkte in Mathematik.', 'Collect 500 points in maths.'), count: (f) => points(f, (_, s) => s === 'math'), why: GAMIFICATION, source: GAMIFICATION_LINK },

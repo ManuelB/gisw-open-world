@@ -34,6 +34,11 @@ export const block = ([cx, cy, cz], [hx, hy, hz], r) => (x, y, z) => {
   const a = abs(x - cx) - hx + r, b = abs(y - cy) - hy + r, c = abs(z - cz) - hz + r;
   return sqrt(max(a, 0) ** 2 + max(b, 0) ** 2 + max(c, 0) ** 2) + min(max(a, b, c), 0) - r;
 };
+/** Upright cushion: `round` is the radius of the corners seen from above, `edge` the one at the top and the bottom */
+export const cushion = ([cx, cy, cz], [hx, hy, hz], round, edge) => (x, y, z) => {
+  const a = abs(x - cx) - hx + round, c = abs(z - cz) - hz + round, r = sqrt(max(a, 0) ** 2 + max(c, 0) ** 2) + min(max(a, c), 0) - round + edge, b = abs(y - cy) - hy + edge;
+  return sqrt(max(r, 0) ** 2 + max(b, 0) ** 2) + min(max(r, b), 0) - edge;
+};
 /** Ring in the plane across `axis`, squeezed by `flat` = [rx, rz] */
 export const ring = ([cx, cy, cz], R, r) => (x, y, z) => { const q = sqrt((x - cx) ** 2 + (z - cz) ** 2) - R; return sqrt(q * q + (y - cy) ** 2) - r; };
 

@@ -71,22 +71,34 @@ export function signPicture(c: C, w: number, h: number, exercise: Exercise, titl
 }
 
 // ---------------------------------------------------------------- Griffin
-/** Head of an eagle with the ears of a lion on a shield. Our own drawing, not the emblem of the school. `s`: height */
+/** The griffin of the teams on a shield: head of a white eagle, red chest, body of a golden lion, white wings. Our own drawing, not the emblem of the school. `s`: height */
 export function griffin(c: C, x: number, y: number, s: number): void {
-  c.save(); c.translate(x, y); c.scale(s / 240, s / 240);
-  const shield = (k: number) => { c.beginPath(); c.moveTo(-100 * k, -112 * k); c.quadraticCurveTo(0, -92 * k, 100 * k, -112 * k); c.bezierCurveTo(112 * k, 10 * k, 82 * k, 82 * k, 0, 122 * k); c.bezierCurveTo(-82 * k, 82 * k, -112 * k, 10 * k, -100 * k, -112 * k); c.fill(); };
-  c.fillStyle = '#ffffff'; shield(1); c.fillStyle = '#c8232c'; shield(0.94); c.fillStyle = '#0d4da6'; shield(0.86);
-  // Neck with feathers
-  c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(-34, -46); c.bezierCurveTo(-70, -20, -72, 20, -58, 62); c.lineTo(-40, 44); c.lineTo(-34, 78); c.lineTo(-14, 54); c.lineTo(-2, 92); c.lineTo(14, 56); c.lineTo(36, 74); c.lineTo(34, 40); c.bezierCurveTo(30, 22, 34, 12, 44, 4); c.lineTo(30, -44); c.fill();
-  // Head, ear and beak
-  c.beginPath(); c.moveTo(-42, -30); c.lineTo(-52, -88); c.lineTo(-18, -62); c.bezierCurveTo(0, -72, 34, -68, 46, -44); c.lineTo(44, 4); c.lineTo(-30, 10); c.fill();
-  c.fillStyle = '#f2b51d'; c.beginPath(); c.moveTo(36, -52); c.bezierCurveTo(72, -52, 88, -26, 76, 10); c.bezierCurveTo(70, -6, 58, -8, 46, -4); c.lineTo(28, -8); c.fill();
-  c.fillStyle = '#c98f0c'; c.beginPath(); c.moveTo(28, -8); c.lineTo(48, -4); c.bezierCurveTo(54, 4, 50, 14, 40, 16); c.fill();
-  c.fillStyle = '#0d4da6'; c.beginPath(); c.moveTo(6, -40); c.lineTo(36, -34); c.bezierCurveTo(32, -20, 14, -20, 6, -40); c.fill();
-  c.fillStyle = '#ffffff'; c.beginPath(); c.arc(24, -31, 4, 0, 7); c.fill();
-  c.strokeStyle = '#0d4da6'; c.lineWidth = 5; c.lineCap = 'round';
-  for (const [ax, ay] of [[-36, 0], [-10, 8], [-26, 26], [0, 30], [16, 14]] as const) { c.beginPath(); c.moveTo(ax - 9, ay); c.quadraticCurveTo(ax, ay + 12, ax + 10, ay); c.stroke(); }
-  c.strokeStyle = '#c8232c'; c.beginPath(); c.moveTo(-42, -72); c.lineTo(-34, -48); c.stroke();
+  const INK = '#15161c', GOLD = '#f5a81c', SHADE = '#c97c10', WHITE = '#ffffff';
+  const shield = (color: string, k: number) => { c.fillStyle = color; c.beginPath(); c.moveTo(-100 * k, -112 * k); c.quadraticCurveTo(0, -92 * k, 100 * k, -112 * k); c.bezierCurveTo(112 * k, 10 * k, 82 * k, 82 * k, 0, 122 * k); c.bezierCurveTo(-82 * k, 82 * k, -112 * k, 10 * k, -100 * k, -112 * k); c.fill(); };
+  /** Numbers in fours are curves (one control point, end), a pair is a straight line */
+  const shape = (color: string | null, path: number[][], width = 5) => { c.beginPath(); path.forEach((p, i) => { if (p.length === 4) c.quadraticCurveTo(p[0]!, p[1]!, p[2]!, p[3]!); else c[i ? 'lineTo' : 'moveTo'](p[0]!, p[1]!); }); if (color) { c.closePath(); c.fillStyle = color; c.fill(); } c.strokeStyle = INK; c.lineWidth = width; c.stroke(); };
+  c.save(); c.translate(x, y); c.scale(s / 240, s / 240); c.lineJoin = c.lineCap = 'round';
+  shield('#ffffff', 1); shield('#c8232c', 0.94); shield('#8fc0ee', 0.86);
+  c.translate(-2, 4);
+  // Tail with a tuft, legs on the far side
+  const tail = [[-50, 20], [-80, 18, -76, -8], [-74, -22, -62, -22]]; shape(null, tail, 13); c.strokeStyle = GOLD; c.lineWidth = 6; c.stroke();
+  shape(GOLD, [[-66, -16], [-68, -36, -42, -36], [-46, -30, -48, -26], [-42, -26, -40, -22], [-50, -10, -66, -16]], 4);
+  shape(SHADE, [[-34, 34], [-26, 52, -16, 58], [-22, 68, -20, 74], [-6, 74, -4, 82], [-32, 82], [-36, 64, -46, 52]]); shape(SHADE, [[30, 30], [52, 24, 62, 34], [64, 46, 58, 54], [68, 56, 68, 64], [48, 66, 44, 60], [48, 48, 44, 44], [36, 48, 24, 50]]);
+  // Body, near legs
+  shape(GOLD, [[-14, 4], [-48, -4, -58, 20], [-64, 42, -46, 54], [-54, 62, -50, 82], [-22, 82], [-22, 73, -36, 72], [-34, 62, -22, 54], [-10, 46, 6, 50], [14, 64, 10, 82], [38, 82], [38, 73, 25, 72], [28, 56, 36, 44], [50, 20, 36, -10]]);
+  shape(null, [[-40, 26], [-24, 34, -28, 52]], 3.5); shape(null, [[8, 34], [10, 46, 16, 52]], 3.5);
+  for (const [px, py] of [[-34, 77], [-28, 77], [26, 77], [32, 77], [56, 60], [62, 60]] as const) shape(null, [[px, py], [px, py + 4]], 3);
+  // Red chest with points
+  shape('#d6202b', [[2, -20], [-8, 2, 4, 26], [12, 18], [18, 36], [26, 26], [36, 42], [40, 28], [52, 32], [50, 18], [60, 14], [52, -6, 50, -22]]);
+  // Wing: long feathers, from the lowest to the highest, then the short ones
+  for (const [ex, ey, cx, cy, w] of [[-68, -28, -36, -4, 15], [-78, -48, -44, -20, 16], [-80, -70, -44, -38, 17], [-70, -88, -36, -56, 18], [-46, -94, -20, -62, 18]] as const) shape(WHITE, [[8, 14], [cx, cy + w, ex, ey], [cx + w * 0.8, cy - w * 0.7, 14, -14]], 4.5);
+  shape(WHITE, [[14, 18], [-14, 14, -20, -6], [-14, -4, -12, -8], [-22, -20, -20, -32], [-14, -28, -10, -32], [-14, -44, -8, -54], [18, -34, 14, 18]], 4.5);
+  shape(null, [[-4, -4], [4, 0, 6, 8]], 3.5); shape(null, [[-4, -24], [6, -18, 8, -8]], 3.5);
+  // Head and neck
+  shape(WHITE, [[6, -8], [8, -22, 2, -30], [12, -30], [8, -44, 4, -48], [16, -48], [14, -60, 12, -64], [22, -62], [30, -80, 50, -76], [66, -72, 66, -56], [62, -40, 54, -34], [58, -22, 62, -14], [52, -18], [48, -4], [38, -16], [30, 0], [22, -14], [14, 0]]);
+  shape(GOLD, [[56, -64], [82, -72, 88, -52], [90, -40, 82, -32], [80, -42, 70, -42], [62, -38, 52, -42], [58, -52, 56, -64]], 4.5); shape(null, [[60, -50], [70, -54, 80, -48]], 3);
+  c.fillStyle = INK; c.beginPath(); c.moveTo(34, -66); c.lineTo(54, -58); c.quadraticCurveTo(50, -48, 42, -50); c.quadraticCurveTo(36, -54, 34, -66); c.fill(); c.fillStyle = WHITE; c.beginPath(); c.arc(46, -57, 2.2, 0, 7); c.fill();
+  shape(null, [[24, -40], [28, -34, 26, -26]], 3); shape(null, [[38, -36], [42, -30, 40, -22]], 3);
   c.restore();
 }
 export function cheer(c: C, w: number, h: number): void {

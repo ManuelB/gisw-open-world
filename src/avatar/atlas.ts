@@ -3,7 +3,7 @@ import { EYES, type Pattern, type Print } from './looks';
 
 /** One picture with eyes, mouths, prints and stripes, painted here. Where it is transparent, the colour of the skin or the cloth shows. */
 const CELL = 256, COLUMNS = 4, ROWS = 5, WIDE = CELL * COLUMNS, HIGH = CELL * ROWS;
-const CELLS = ['eye0', 'eye1', 'eye2', 'eye3', 'blink', 'glad', 'smile', 'laugh', 'freckles', 'plaster', 'light', 'dark', 'star', 'seven', 'bolt', 'heart', 'beast', 'plume'] as const;
+const CELLS = ['eye0', 'eye1', 'eye2', 'eye3', 'blink', 'glad', 'smile', 'laugh', 'freckles', 'plaster', 'light', 'dark', 'star', 'seven', 'bolt', 'heart', 'beast', 'shut', 'joy'] as const;
 export type Cell = (typeof CELLS)[number];
 /** Corner and size of a picture in texture coordinates; v runs upwards */
 export function cell(name: Cell | Print): { u: number; v: number; du: number; dv: number } {
@@ -74,25 +74,16 @@ function eye(c: CanvasRenderingContext2D, color: string): void {
 const line = (c: CanvasRenderingContext2D, color: string, width: number, ...p: [number, number, number, number, number, number][]) => { c.strokeStyle = color; c.lineWidth = width; c.lineCap = 'round'; for (const [ax, ay, bx, by, x, y] of p) { c.beginPath(); c.moveTo(ax, ay); c.quadraticCurveTo(bx, by, x, y); c.stroke(); } };
 const outlined = (c: CanvasRenderingContext2D, fill: string, edge: string, width: number, path: () => void) => { c.lineJoin = 'round'; path(); c.strokeStyle = edge; c.lineWidth = width; c.stroke(); path(); c.fillStyle = fill; c.fill(); };
 const DRAW = {
-  /** The mascot's eye: round, amber, wide awake */
+  /** The mascot's eye: a dark, shiny shield. The straight upper edge falls towards the beak, that makes the determined look. */
   beast(c: CanvasRenderingContext2D): void {
-    const disc = (x: number, y: number, a: number, b: number, fill: string | CanvasGradient) => { c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.fill(); };
-    c.save(); c.filter = 'blur(6px)'; disc(128, 132, 98, 108, 'rgba(96,52,20,.4)'); c.restore();
-    disc(128, 130, 92, 104, '#2a1710'); disc(130, 134, 84, 96, '#fffdf8');
-    const iris = c.createLinearGradient(0, 50, 0, 226); iris.addColorStop(0, '#4a2208'); iris.addColorStop(0.5, '#a85a12'); iris.addColorStop(1, '#ffc04a');
-    disc(122, 134, 74, 90, '#3a1c0a'); disc(122, 136, 67, 83, iris); disc(121, 130, 43, 56, '#140b08'); disc(146, 94, 23, 27, '#fff');
-    c.globalAlpha = 0.8; disc(94, 172, 11, 12, '#fff'); c.globalAlpha = 1;
+    const shield = (k = 1) => { const p = (x: number, y: number): [number, number] => [134 + (x - 134) * k, 126 + (y - 126) * k]; c.beginPath(); c.moveTo(...p(66, 92)); c.lineTo(...p(204, 36)); c.quadraticCurveTo(...p(216, 32), ...p(217, 46)); c.bezierCurveTo(...p(222, 132), ...p(206, 226), ...p(138, 226)); c.bezierCurveTo(...p(84, 226), ...p(62, 158), ...p(57, 106)); c.quadraticCurveTo(...p(56, 96), ...p(66, 92)); c.closePath(); };
+    const deep = c.createLinearGradient(90, 40, 160, 226); deep.addColorStop(0, '#0b0707'); deep.addColorStop(0.55, '#130b0b'); deep.addColorStop(1, '#2b1816');
+    shield(); c.fillStyle = '#0d0808'; c.fill(); shield(0.88); c.fillStyle = deep; c.fill(); c.strokeStyle = '#5d2f2c'; c.lineWidth = 3.5; c.stroke();
+    c.save(); shield(0.86); c.clip(); c.globalAlpha = 0.07; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(196, 20); c.lineTo(150, 240); c.lineTo(226, 240); c.lineTo(230, 20); c.fill(); c.restore();
+    c.fillStyle = '#fff'; c.beginPath(); c.ellipse(170, 88, 14, 19, 0.2, 0, 7); c.fill(); c.globalAlpha = 0.7; c.beginPath(); c.ellipse(108, 172, 7, 9, 0.2, 0, 7); c.fill();
   },
-  /** A feather like the ones hidden in the game */
-  plume(c: CanvasRenderingContext2D): void {
-    c.translate(126, 124); c.rotate(0.62);
-    // Curved vane with notches, the bare quill below it
-    outlined(c, '#ffc933', '#fff3d6', 20, () => {
-      c.beginPath(); c.moveTo(20, -116); c.bezierCurveTo(56, -70, 54, -20, 44, 6); c.lineTo(26, 6); c.lineTo(38, 24); c.bezierCurveTo(32, 48, 18, 62, 4, 72);
-      c.bezierCurveTo(-18, 62, -32, 40, -36, 18); c.lineTo(-18, 12); c.lineTo(-40, -6); c.bezierCurveTo(-46, -30, -44, -46, -38, -58); c.lineTo(-18, -54); c.lineTo(-32, -74); c.bezierCurveTo(-20, -98, 0, -112, 20, -116); c.closePath();
-    });
-    line(c, '#fff3d6', 20, [2, 60, 2, 90, -8, 118]); line(c, '#e08e1a', 8, [10, -78, 10, 20, -8, 118]);
-  },
+  shut(c: CanvasRenderingContext2D): void { line(c, '#120b0b', 20, [60, 126, 140, 190, 214, 108]); },
+  joy(c: CanvasRenderingContext2D): void { line(c, '#120b0b', 24, [54, 168, 122, 34, 212, 138]); },
   blink(c: CanvasRenderingContext2D): void { line(c, '#23140f', 15, [48, 140, 126, 196, 208, 134]); line(c, '#23140f', 11, [200, 142, 212, 140, 224, 128]); },
   glad(c: CanvasRenderingContext2D): void { line(c, '#23140f', 18, [50, 160, 126, 62, 206, 158]); },
   smile(c: CanvasRenderingContext2D): void {
