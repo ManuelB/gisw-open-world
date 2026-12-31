@@ -1,0 +1,4 @@
+{
+ "pupils": "Characters made for this game, see src/avatar/sculpt/pupil.mjs. Walking and running: Universal Animation Library by Quaternius, CC0, https://quaternius.itch.io/universal-animation-library",
+ "griffin": "Mascot made for this game, see src/avatar/sculpt/griffin.mjs"
+}

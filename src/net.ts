@@ -1,7 +1,7 @@
 import { getRelaySockets, joinRoom, scale } from 'trystero';
 import type { DataPayload, MessageAction, Room } from '@trystero-p2p/core/types';
 import { SIGNALING } from '../relays.mjs';
-import { readCall, readGame, readPosition, readProfile, type CallMessage, type GameMessage, type Position, type Profile } from './protocol';
+import { readCall, readGame, readPosition, readProfile, readWitness, type CallMessage, type GameMessage, type Position, type Profile, type WitnessMessage } from './protocol';
 
 const TEST_RELAYS = import.meta.env.VITE_RELAYS as string | undefined;
 const APP = 'manuelb.github.io/gisw-open-world/1';
@@ -20,6 +20,7 @@ export interface Handlers {
   wave(user: string): void;
   game(user: string, message: GameMessage): void;
   call(user: string, message: CallMessage): void;
+  witness(user: string, message: WitnessMessage): void;
   stream(user: string, stream: MediaStream): void;
 }
 
@@ -43,7 +44,7 @@ export class Net {
   /** Chosen by the player. Nothing from them gets through any more. */
   readonly blocked = new Set<string>();
   private room!: Room;
-  private actions!: Record<'pos' | 'wave' | 'game' | 'call', MessageAction>;
+  private actions!: Record<'pos' | 'wave' | 'game' | 'call' | 'quest', MessageAction>;
   private profile!: { set(value: Profile): Promise<void> };
   private readonly budget = new Map<string, { second: number; count: number }>();
 
@@ -51,7 +52,7 @@ export class Net {
     return this.users.size > 0 || Object.values(getRelaySockets()).some((socket) => socket?.readyState === WebSocket.OPEN);
   }
 
-  async start(code: string, me: Profile, on: Handlers): Promise<void> {
+  async start(code: string, me: (self: string) => Promise<Profile>, on: Handlers): Promise<void> {
     let name = 'campus';
     if (code) {
       const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${APP}/${code}`));
@@ -64,15 +65,17 @@ export class Net {
     this.self = (await room.getSelf()).userId;
     const listen = <T>(action: MessageAction, read: (data: unknown) => T | null, handler: (user: string, value: T) => void) =>
       action.onMessage((data, { userId }) => { if (this.allowed(userId)) { const value = read(data); if (value !== null) handler(userId, value); } });
-    this.actions = { pos: room.makeAction('pos'), wave: room.makeAction('wave'), game: room.makeAction('game'), call: room.makeAction('call') };
+    this.actions = { pos: room.makeAction('pos'), wave: room.makeAction('wave'), game: room.makeAction('game'), call: room.makeAction('call'), quest: room.makeAction('quest') };
     listen(this.actions.pos, readPosition, on.position);
     listen(this.actions.wave, () => true, on.wave);
     listen(this.actions.game, readGame, on.game);
     listen(this.actions.call, readCall, on.call);
-    const state = room.makeUserState<Profile>('me', me as never);
+    listen(this.actions.quest, readWitness, on.witness);
+    const profile = await me(this.self);
+    const state = room.makeUserState<Profile>('me', profile as never);
     this.profile = state as unknown as typeof this.profile;
-    state.onChange((value, { userId, self }) => { const profile = self ? null : readProfile(value); if (profile && !this.blocked.has(userId)) on.profile(userId, profile); }, { replay: true });
-    await this.profile.set(me);
+    state.onChange((value, { userId, self }) => { const other = self ? null : readProfile(value); if (other && !this.blocked.has(userId)) on.profile(userId, other); }, { replay: true });
+    await this.profile.set(profile);
     room.onUserJoin(({ userId }) => { this.users.add(userId); on.joined(userId); }, { replay: true });
     room.onUserLeave(({ userId }) => { this.users.delete(userId); this.budget.delete(userId); on.left(userId); });
     room.onPeerStream((stream, { userId }) => { if (!this.blocked.has(userId)) on.stream(userId, stream); });
@@ -86,7 +89,7 @@ export class Net {
     return ++entry.count <= RATE;
   }
 
-  private send(action: 'pos' | 'wave' | 'game' | 'call', data: DataPayload, target?: string | string[]): void {
+  private send(action: 'pos' | 'wave' | 'game' | 'call' | 'quest', data: DataPayload, target?: string | string[]): void {
     if (!this.actions || (Array.isArray(target) && target.length === 0)) return;
     this.actions[action].send(data, target === undefined ? {} : { target }).catch(() => { /* they have just left */ });
   }
@@ -94,6 +97,9 @@ export class Net {
   wave(user: string): void { this.send('wave', 1, user); }
   game(message: GameMessage, target?: string | string[]): void { this.send('game', { ...message }, target); }
   call(message: CallMessage, target: string | string[]): void { this.send('call', { ...message }, target); }
+  witness(message: WitnessMessage, target: string): void { this.send('quest', { ...message }, target); }
+  /** Tells everyone about a new name or more stars */
+  async introduce(me: Profile): Promise<void> { await this.profile?.set(me); }
   addStream(stream: MediaStream, target: string): void { this.room.addStream(stream, { target }).catch((error) => console.info('Stream:', error)); }
   removeStream(stream: MediaStream, target?: string): void { this.room.removeStream(stream, target ? { target } : {}); }
   leave(): Promise<void> { return this.room?.leave() ?? Promise.resolve(); }

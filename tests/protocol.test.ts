@@ -16,8 +16,7 @@ describe('messages from other browsers', () => {
     expect(readProfile({ name: 'x'.repeat(99) + '\u202e', id: '3f2a9', look: 1 })!.name).toHaveLength(16);
     expect(readGame({ t: 'open', id: 'a', station: '__proto__', mode: 'coop', players: [] })).toBeNull();
     expect(readGame({ t: 'score', id: 'a', points: 1e9, done: true })).toBeNull();
-    expect(readCall({ t: 'invite', id: 'a', members: Array(50).fill('x') })).toBeNull();
-    expect(readCall({ t: 'chat', id: 'a', text: '  \n ' })).toBeNull();
+    for (const bad of [null, { t: 'here' }, { t: 'here', on: 1 }, { t: 'invite', id: 'a', members: ['x'] }, { t: 'chat', text: '  \n ' }]) expect(readCall(bad)).toBeNull();
   });
   it('cleans names', () => expect(cleanText(' Turbo\u0000\u200b  Zebra 🦓 ', 16)).toBe('Turbo Zebra 🦓'));
 });

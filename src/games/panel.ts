@@ -15,6 +15,10 @@ interface Context {
   nameOf(user: string): string;
   /** Lets the avatar move along, visible for everyone */
   move(exercise: Exercise | '', phase: number): void;
+  /** A round is over for us. */
+  finished(result: { ref: string; station: string; points: number; players: number }): void;
+  /** The whole team has finished and reached its goal. */
+  teamGoal(result: { ref: string; station: string; players: string[] }): void;
 }
 const POINTS_PER_REP = 10, REPORT_MS = 400;
 
@@ -297,6 +301,7 @@ export class GamePanel {
   private finish(points: number, details: Record<string, number>): void {
     const station = this.station!, { rounds } = this.ctx, round = rounds.current!, group = round.players.length > 1;
     rounds.score(points, true);
+    this.ctx.finished({ ref: round.id, station: station.id, points, players: round.players.length });
     const best = submit(station.id, points, station.seconds);
     track('round_finish', { level: station.id, mode: group ? round.mode : 'solo', points, players: round.players.length, ...details });
     if (station.exercise) speak(t('done'));
@@ -309,7 +314,11 @@ export class GamePanel {
       headline.textContent = !group ? t('done') : waiting ? t('waitOthers')
         : round.mode === 'coop' ? `${t(sum >= target ? 'teamYes' : 'teamNo')} ${t('teamGoal', sum, target)}`
         : top.length > 1 ? t('draw') : top[0]![0] === this.ctx.self ? t('won') : t('wonOther', this.ctx.nameOf(top[0]![0]));
-      if (!waiting && !celebrated) { celebrated = true; play('win'); }
+      if (!waiting && !celebrated) {
+        celebrated = true;
+        play('win');
+        if (group && round.mode === 'coop' && sum >= target) this.ctx.teamGoal({ ref: round.id, station: station.id, players: rows.map(([user]) => user) });
+      }
     };
     this.refresh = draw;
     draw();

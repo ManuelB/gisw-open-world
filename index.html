@@ -14,6 +14,7 @@
   <main id="start"><div class="board" id="start-board"></div></main>
   <div id="hud" hidden>
     <div id="place"><strong id="zone"></strong><span id="me"></span><span id="online"></span></div>
+    <button id="tracker" hidden></button>
     <nav id="menu"></nav>
     <canvas id="map" width="220" height="220" aria-hidden="true"></canvas>
     <div id="people"></div>
@@ -23,10 +24,10 @@
     <small id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
   </div>
   <section id="call" hidden>
-    <div id="call-tiles"></div>
+    <div id="call-tiles" aria-live="polite"></div>
     <div id="call-log" aria-live="polite"></div>
     <form id="call-chat"><input id="call-text" maxlength="200" autocomplete="off"><button id="call-send"></button></form>
-    <div class="row"><button id="call-mic"></button><button id="call-cam"></button><button id="call-end" class="danger"></button></div>
+    <div class="row"><button id="call-mic"></button><button id="call-cam"></button><button id="call-write">💬</button><button id="call-end" class="danger"></button></div>
   </section>
   <div id="panel" hidden></div>
   <div id="fade"></div>

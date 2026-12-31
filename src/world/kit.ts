@@ -1,28 +1,54 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Point = [x: number, z: number];
-export type ZoneId = 'campus' | 'kiga' | 'grund' | 'ober' | 'gym';
-export const ZONES: ZoneId[] = ['campus', 'kiga', 'grund', 'ober', 'gym'];
+export type ZoneId = 'campus' | 'kiga' | 'grund' | 'ober' | 'gym' | 'aula';
+export const ZONES: ZoneId[] = ['campus', 'kiga', 'grund', 'ober', 'gym', 'aula'];
 export interface Box { x0: number; x1: number; z0: number; z1: number }
-export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string }
+export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string; talk?: true }
+/** Something hidden that rewards curiosity. See `Builder.feather`. */
+export interface Find { id: string; x: number; y: number; z: number; mesh: THREE.Object3D }
+type Triple = [x: number, y: number, z: number];
+export interface Light {
+  /** File in public/assets/env. Lights and mirrors itself in all materials. */
+  env?: string; envIntensity?: number;
+  sky: number; sun: number; exposure?: number;
+  /** Where the sun stands, seen from the player */
+  sunFrom?: [x: number, y: number, z: number];
+  /** The sun casts its shadows in exactly this part of the world, instead of around the player. For halls that can be seen as a whole. */
+  hall?: { from: Triple; to: Triple };
+  background?: string; fog?: { color: string; near: number; far: number };
+}
 export interface Zone {
   id: ZoneId;
   group: THREE.Group;
   /** Where players and, indoors, the camera can be */
   bounds: Box;
+  /** Keeps the camera in a smaller part of the room, for example out of a store room */
+  camera?: Box;
   height?: number;
   boxes: Box[];
   walls: Point[][];
   posts: { x: number; z: number; r: number }[];
   spots: Spot[];
   spawn: { x: number; z: number; yaw: number };
+  light: Light;
+  finds: Find[];
+  /** Height of the floor in metres, for steps, stages and hills. Nobody can walk up more than STEP at once. */
+  /** `from`: only what is below this height counts. The camera under a balcony asks for the ground, not for the balcony. */
+  ground?: (x: number, z: number, from?: number) => number;
+  /** Height of whatever stands there: columns, parapets, galleries. The camera stays in front of it or looks over it. */
+  top?: (x: number, z: number) => number;
+  /** Runs before every picture while somebody is here. Must be cheap. `people` are the players in this place, ourselves first. */
+  update?: (dt: number, seconds: number, people: readonly THREE.Vector3[]) => void;
 }
+export const STEP = 0.45;
 
-const materials = new Map<string, THREE.MeshLambertMaterial>();
-export function paint(color: string, extra: THREE.MeshLambertMaterialParameters = {}): THREE.MeshLambertMaterial {
+const materials = new Map<string, THREE.MeshStandardMaterial>();
+export function paint(color: string, extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
   const key = color + JSON.stringify(extra);
   let material = materials.get(key);
-  if (!material) materials.set(key, (material = new THREE.MeshLambertMaterial({ color, ...extra })));
+  if (!material) materials.set(key, (material = new THREE.MeshStandardMaterial({ color, roughness: 0.8, ...extra })));
   return material;
 }
 
@@ -39,7 +65,7 @@ export const tiled = (texture: THREE.Texture, x = 1, y = 1) => {
   texture.repeat.set(x, y);
   return texture;
 };
-export const textured = (map: THREE.Texture, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ map, ...extra });
+export const textured = (map: THREE.Texture, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.8, ...extra });
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const cylinders = new Map<string, THREE.CylinderGeometry>();
@@ -49,6 +75,7 @@ type Material = THREE.Material | THREE.Material[];
 export class Builder {
   readonly group = new THREE.Group();
   readonly boxes: Box[] = [];
+  readonly finds: Find[] = [];
   constructor(readonly ox = 0, readonly oz = 0) { this.group.position.set(ox, 0, oz); }
 
   mesh(geometry: THREE.BufferGeometry, material: Material, x: number, y: number, z: number, shadow = true): THREE.Mesh {
@@ -89,6 +116,64 @@ export class Builder {
     mesh.rotation.x = -Math.PI / 2;
     return mesh;
   }
+  /** Hides a golden griffin feather. `id` must never change, players keep their finds. */
+  feather(id: string, x: number, y: number, z: number): void {
+    gold ??= new THREE.MeshStandardMaterial({ color: '#ffc933', emissive: '#c98a00', emissiveIntensity: 0.55, metalness: 0.5, roughness: 0.3, side: THREE.DoubleSide });
+    plume ??= featherShape();
+    const mesh = this.mesh(plume, gold, x, y, z);
+    mesh.userData.live = true;
+    this.finds.push({ id, x: this.ox + x, y, z: this.oz + z, mesh });
+  }
+  /**
+   * Merges everything that never moves into one mesh per material, which is many times faster to draw. Call it once at the end.
+   * Left alone: sprites, instances, skinned and invisible meshes, and whatever has `userData.live = true` (also on a parent).
+   */
+  bake(): void {
+    this.group.updateMatrixWorld(true);
+    const home = this.group.matrixWorld.clone().invert(), lots = new Map<string, { material: THREE.Material; cast: boolean; receive: boolean; order: number; parts: THREE.BufferGeometry[] }>(), gone: THREE.Mesh[] = [];
+    const visit = (o: THREE.Object3D): void => {
+      if (o.userData.live || !o.visible) return;
+      if (o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && !(o instanceof THREE.SkinnedMesh) && !Array.isArray(o.material) && !Object.keys(o.geometry.morphAttributes).length) {
+        const key = [o.material.uuid, o.castShadow, o.receiveShadow, o.renderOrder, 'color' in o.geometry.attributes].join();
+        let lot = lots.get(key);
+        if (!lot) lots.set(key, (lot = { material: o.material, cast: o.castShadow, receive: o.receiveShadow, order: o.renderOrder, parts: [] }));
+        lot.parts.push(plain(o.geometry, home.clone().multiply(o.matrixWorld)));
+        gone.push(o);
+      }
+      for (const child of o.children) visit(child);
+    };
+    visit(this.group);
+    for (const mesh of gone) { if (mesh.children.length) { const rest = new THREE.Group(); rest.applyMatrix4(mesh.matrix); rest.add(...mesh.children); mesh.parent!.add(rest); } mesh.removeFromParent(); }
+    for (const { material, cast, receive, order, parts } of lots.values()) {
+      const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+      Object.assign(mesh, { castShadow: cast, receiveShadow: receive, renderOrder: order });
+      this.group.add(mesh);
+    }
+  }
+}
+let gold: THREE.Material | null = null, plume: THREE.BufferGeometry | null = null;
+function featherShape(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.26); shape.bezierCurveTo(0.02, -0.1, 0.13, -0.08, 0.12, 0.08); shape.bezierCurveTo(0.11, 0.2, 0.05, 0.27, 0, 0.32);
+  shape.bezierCurveTo(-0.09, 0.24, -0.12, 0.14, -0.1, 0.02); shape.lineTo(-0.055, 0.03); shape.bezierCurveTo(-0.08, -0.06, -0.03, -0.1, -0.012, -0.26);
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1, curveSegments: 8 });
+  return geometry.rotateZ(-0.35);
+}
+/** Copy in the place where it is seen, with only the attributes that merging needs */
+function plain(source: THREE.BufferGeometry, matrix: THREE.Matrix4): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry(), count = source.attributes.position!.count;
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) {
+    const from = source.attributes[name];
+    if (!from && name === 'color') continue;
+    const to = new Float32Array(count * size);
+    if (from) for (let i = 0; i < count; i++) for (let k = 0; k < size; k++) to[i * size + k] = from.getComponent(i, k); // packed numbers become ordinary ones
+    geometry.setAttribute(name, new THREE.BufferAttribute(to, size));
+  }
+  geometry.setIndex(source.index ? [...source.index.array] : Array.from({ length: count }, (_, i) => i));
+  if (!source.attributes.normal) geometry.computeVertexNormals();
+  geometry.applyMatrix4(matrix);
+  if (matrix.determinant() < 0) { const index = geometry.index!; for (let i = 0; i < index.count; i += 3) { const a = index.getX(i); index.setX(i, index.getX(i + 2)); index.setX(i + 2, a); } }
+  return geometry;
 }
 
 /** Emoji or word that floats above a place and always faces the camera */

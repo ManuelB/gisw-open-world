@@ -3,6 +3,9 @@ export type Lang = 'de' | 'en';
 export const pickLang = (languages: readonly string[]): Lang => (/^de\b/i.test(languages[0] ?? '') ? 'de' : 'en');
 export const lang: Lang = pickLang(typeof navigator === 'undefined' ? ['de'] : navigator.languages?.length ? navigator.languages : [navigator.language]);
 
+/** For words that belong to one place only, such as posters */
+export const say = (de: string, en: string): string => (lang === 'de' ? de : en);
+
 const TEXTS = {
   title: ['GISW Open World', 'GISW Open World'],
   subtitle: ['Triff deine Freunde auf dem Campus, spielt und lernt zusammen.', 'Meet your friends on campus, play and learn together.'],
@@ -11,20 +14,23 @@ const TEXTS = {
   newLook: ['Anderes Aussehen', 'Change look'],
   play: ['Statistik erlauben und spielen', 'Allow statistics and play'],
   consent: [
-    'Das Spiel sendet verschlüsselte Statistiken an den Betreiber: besuchte Räume, gespielte Spiele, Punkte, Spielzeit, Gerätetyp und technische Fehler. Kein Name, kein Chat, kein Bild und kein Ton. Bist du unter 16, frag bitte vorher deine Eltern.',
-    'The game sends encrypted statistics to its operator: rooms visited, games played, points, playing time, type of device and technical errors. No name, no chat, no picture and no sound. If you are under 16, please ask your parents first.',
+    'Mit dem Klick erlaubst du verschlüsselte Statistik für den Betreiber: Räume, Spiele, Punkte, Abenteuer-Quests, Spielzeit, Gerätetyp, Fehler. Kein Name, Chat, Bild oder Ton. {0} Unter 16? Frag deine Eltern.',
+    'By clicking you allow encrypted statistics for the operator: rooms, games, points, adventure quests, playing time, type of device, errors. No name, chat, picture or sound. {0} Under 16? Ask your parents.',
   ],
+  talkNear: ['Kommst du anderen nahe, startet ein Videochat.', 'When you get close to others, a video chat starts.'],
+  talkAsk: ['Ein Videochat startet erst, wenn beide auf „Videochat“ tippen.', 'A video chat only starts when both of you press “Video chat”.'],
   more: ['Was andere sehen können', 'What others can see'],
   moreText: [
-    'Es gibt keinen Spielserver, die Browser sprechen direkt miteinander. Deshalb sehen Mitspieler technisch deine IP-Adresse, ebenso die Vermittler (öffentliche Nostr-Relays, STUN-Server von Google und Cloudflare). Der Campus ist öffentlich, auch Fremde können kommen. Kamera und Mikrofon gehen erst an, wenn du einen Anruf startest oder annimmst. Deine besten Ergebnisse erscheinen mit deinem Spitznamen in der öffentlichen Bestenliste. Unter „Einstellungen“ kannst du alles zurückziehen.',
-    'There is no game server, the browsers talk to each other directly. Other players can therefore technically see your IP address, and so can the go-betweens (public Nostr relays, STUN servers of Google and Cloudflare). The campus is public, strangers can come too. Camera and microphone only turn on when you start or accept a call. Your best results appear with your nickname on the public leaderboard. You can withdraw everything under "Settings".',
+    'Es gibt keinen Spielserver, die Browser sprechen direkt miteinander. Deshalb sehen Mitspieler technisch deine IP-Adresse, ebenso die Vermittler (öffentliche Nostr-Relays, STUN-Server von Google und Cloudflare). Der Campus ist öffentlich, auch Fremde können kommen. Dort startet ein Videochat erst, wenn beide auf „Videochat“ tippen. In privaten Räumen startet er von selbst, sobald du nah bei anderen stehst: Sie sehen und hören dich dann über Kamera und Mikrofon. Gehst du weg, endet das. Du kannst beides ausschalten. Deine besten Ergebnisse erscheinen mit deinem Spitznamen in der öffentlichen Bestenliste. Quests aus dem Alltag, Fotos und dein Standort bleiben auf deinem Gerät. Unter „Einstellungen“ kannst du alles zurückziehen. ',
+    'There is no game server, the browsers talk to each other directly. Other players can therefore technically see your IP address, and so can the go-betweens (public Nostr relays, STUN servers of Google and Cloudflare). The campus is public, strangers can come too. There, a video chat only starts when both of you press “Video chat”. In private rooms it starts by itself as soon as you stand close to others: they then see and hear you through your camera and microphone. It ends when you walk away. You can turn both off. Your best results appear with your nickname on the public leaderboard. Everyday quests, photos and your location stay on your device. You can withdraw everything under "Settings". ',
   ],
   unofficial: ['Freies Projekt, keine offizielle Seite der Schule. Karte: © OpenStreetMap-Mitwirkende', 'Independent project, not an official page of the school. Map: © OpenStreetMap contributors'],
   loading: ['Campus wird gebaut …', 'Building the campus …'],
+  loadingZone: ['{0} wird geladen …', 'Loading {0} …'], loadFail: ['Der Raum lässt sich gerade nicht laden. Prüfe deine Verbindung.', 'The room cannot be loaded right now. Check your connection.'],
   user: ['Nutzer', 'User'],
   you: ['du', 'you'],
   zone_campus: ['Campus', 'Campus'], zone_kiga: ['Kindergarten', 'Kindergarten'], zone_grund: ['Grundschule', 'Elementary school'],
-  zone_ober: ['Oberschule', 'Upper school'], zone_gym: ['Turnhalle', 'Gym'],
+  zone_ober: ['Oberschule', 'Upper school'], zone_gym: ['Turnhalle', 'Gym'], zone_aula: ['Aula', 'Assembly hall'],
   enter: ['{0} betreten', 'Enter {0}'], leave: ['Nach draußen', 'Go outside'],
   playGame: ['{0} spielen', 'Play {0}'],
   online: ['{0} online', '{0} online'], connecting: ['Verbinde …', 'Connecting …'], alone: ['Noch niemand hier', 'Nobody here yet'],
@@ -32,17 +38,10 @@ const TEXTS = {
   helpTouch: ['Links ziehen: laufen · rechts ziehen: umsehen', 'Drag left: walk · drag right: look around'],
   goTo: ['Wohin?', 'Go to'], boards: ['Bestenliste', 'Leaderboard'], settings: ['Einstellungen', 'Settings'], close: ['Schließen', 'Close'],
   // people
-  wave: ['Winken', 'Wave'], call: ['Videoanruf', 'Video call'], addToCall: ['Zum Gespräch einladen', 'Invite to call'], block: ['Blockieren', 'Block'],
+  wave: ['Winken', 'Wave'], call: ['Videochat', 'Video chat'], block: ['Blockieren', 'Block'],
   waves: ['{0} winkt dir zu', '{0} waves at you'], blocked: ['{0} ist blockiert', '{0} is blocked'],
-  callFrom: ['{0} möchte mit dir sprechen', '{0} would like to talk to you'],
-  callFromGroup: ['{0} lädt dich in eine Gruppe mit {1} Personen ein', '{0} invites you to a group of {1} people'],
-  callHint: ['Nimm nur an, wenn du die Person kennst.', 'Only accept if you know this person.'],
-  acceptVideo: ['Mit Kamera', 'With camera'], acceptAudio: ['Nur Ton', 'Audio only'], decline: ['Ablehnen', 'Decline'],
-  calling: ['Warte auf {0} …', 'Waiting for {0} …'], declined: ['{0} kann gerade nicht', '{0} cannot talk right now'],
-  joinedCall: ['{0} ist im Gespräch', '{0} joined the call'], leftCall: ['{0} hat aufgelegt', '{0} left the call'], callEnded: ['Gespräch beendet', 'Call ended'],
-  callFull: ['Ein Gespräch hat höchstens {0} Personen', 'A call has at most {0} people'],
   noMedia: ['Kamera und Mikrofon sind nicht verfügbar. Erlaube sie in den Einstellungen des Browsers.', 'Camera and microphone are not available. Allow them in the settings of your browser.'],
-  mic: ['Mikrofon', 'Microphone'], cam: ['Kamera', 'Camera'], hangup: ['Auflegen', 'Hang up'], chat: ['Nachricht an die Gruppe', 'Message to the group'], send: ['Senden', 'Send'],
+  mic: ['Mikrofon', 'Microphone'], cam: ['Kamera', 'Camera'], hangup: ['Verlassen', 'Leave'], chat: ['Nachricht an die Gruppe', 'Message to the group'], send: ['Senden', 'Send'],
   // games
   sub_math: ['Mathematik', 'Maths'], sub_deutsch: ['Deutsch', 'German'], sub_english: ['Englisch', 'English'], sub_sport: ['Sport', 'Sports'],
   ex_squat: ['Kniebeugen', 'Squats'], ex_jack: ['Hampelmann', 'Jumping jacks'], ex_knee: ['Knieheben', 'High knees'], ex_arms: ['Arme hoch', 'Arm raises'],
@@ -69,10 +68,10 @@ const TEXTS = {
   camFail: ['Die Kamera lässt sich nicht starten. Prüfe, ob der Browser sie benutzen darf.', 'The camera could not be started. Check that the browser may use it.'],
   camNoBody: ['Geh zurück, bis dein ganzer Körper im Bild ist', 'Step back until your whole body is in the picture'], camReady: ['Du bist gut zu sehen', 'We can see you well'],
   // settings
-  sound: ['Ton', 'Sound'], dnd: ['Nicht stören: keine Anrufe', 'Do not disturb: no calls'],
+  sound: ['Ton', 'Sound'], dnd: ['Nicht stören: Videochat startet nicht von selbst', 'Do not disturb: video chat does not start by itself'],
   privateRoom: ['Eigener Raum für deine Klasse', 'Private room for your class'], privateText: ['Nur wer den Link hat, kommt hinein. Alle anderen bleiben auf dem öffentlichen Campus.', 'Only people with the link can enter. Everyone else stays on the public campus.'],
   createRoom: ['Eigenen Raum öffnen', 'Open a private room'], copyLink: ['Link kopieren', 'Copy link'], copied: ['Link kopiert', 'Link copied'], publicRoom: ['Zurück zum öffentlichen Campus', 'Back to the public campus'],
-  withdraw: ['Zustimmung zurückziehen und Daten löschen', 'Withdraw consent and delete data'], withdrawText: ['Löscht Schlüssel und Einstellungen in diesem Browser, nimmt deine Ergebnisse aus der Bestenliste und beendet das Spiel.', 'Deletes the keys and settings in this browser, takes your results off the leaderboard and ends the game.'],
+  withdraw: ['Zustimmung zurückziehen und Daten löschen', 'Withdraw consent and delete data'], withdrawText: ['Löscht Schlüssel, Quests und Einstellungen in diesem Browser, nimmt deine Ergebnisse aus der Bestenliste und beendet das Spiel.', 'Deletes the keys, quests and settings in this browser, takes your results off the leaderboard and ends the game.'],
   noWebgl: ['Dein Browser kann keine 3D-Grafik anzeigen.', 'Your browser cannot show 3D graphics.'],
   signWelcome: ['WILLKOMMEN', 'WELCOME'],
 } satisfies Record<string, [string, string]>;

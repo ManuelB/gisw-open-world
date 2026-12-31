@@ -1,189 +1,185 @@
-import { $, el, toast } from './dom';
+import { $, el, load, save, toast } from './dom';
 import { play } from './audio';
 import { t } from './i18n';
 import type { Net } from './net';
-import { MAX_CALL, type CallMessage } from './protocol';
+import { circleOf, type Point } from './closeness';
+import type { CallMessage } from './protocol';
 import { track } from './stats';
 
 interface Context {
   net: Net;
   nameOf(user: string): string;
-  /** Only people who are close by can call. */
-  near(user: string): boolean;
-  busy(): boolean;
+  me: Point;
+  /** Everybody else in the same place */
+  others(): ReadonlyMap<string, Point>;
+  /** Whether a chat starts by itself */
+  auto(): boolean;
 }
-const RING_MS = 30_000, QUIET_MS = 60_000;
+/** Running past somebody is not a meeting. After the last goodbye the camera stays ready for a moment. */
+const DWELL_MS = 700, GRACE_MS = 6000;
+type Kind = 'audio' | 'video';
 
-/** Video calls for two or a group. Nobody gets a picture or sound before both sides have agreed. */
+/**
+ * Video chat with everyone who stands close by. It starts when people come together and ends when they part.
+ * Nobody gets our picture or sound before our own browser has seen them close by and they have said the same about us.
+ */
 export class Calls {
-  private id = '';
-  private readonly members = new Set<string>();
-  /** Invited by us and not answered yet */
-  private readonly invited = new Map<string, ReturnType<typeof setTimeout>>();
-  private readonly quiet = new Map<string, number>();
+  /** People we have told that we are here, people who have told us, and those where both is true */
+  private readonly mine = new Set<string>();
+  private readonly theirs = new Set<string>();
+  private readonly links = new Set<string>();
+  private readonly since = new Map<string, number>();
   private readonly tiles = new Map<string, HTMLElement>();
   private readonly streams = new Map<string, MediaStream>();
   private media: MediaStream | null = null;
-  private ringing: { id: string; from: string; close: () => void } | null = null;
-  private starting = false;
+  /** What the player has chosen for this meeting. It is forgotten as soon as they are alone. */
+  private choice: boolean | null = null;
+  private refused = false;
+  private opening = false;
+  private awake = false;
+  private aloneSince = 0;
 
   constructor(private readonly ctx: Context) {
     $('call-chat').addEventListener('submit', (event) => {
       event.preventDefault();
       const input = $<HTMLInputElement>('call-text'), text = input.value.trim().slice(0, 200);
-      if (!text || !this.id) return;
+      if (!text || !this.active) return;
       input.value = '';
-      this.ctx.net.call({ t: 'chat', id: this.id, text }, [...this.members]);
+      this.ctx.net.call({ t: 'chat', text }, [...this.links]);
       this.line(t('you'), text);
     });
-    $('call-mic').addEventListener('click', () => this.toggle('audio', 'call-mic'));
-    $('call-cam').addEventListener('click', () => this.toggle('video', 'call-cam'));
+    $('call-mic').addEventListener('click', () => void this.toggle('audio'));
+    $('call-cam').addEventListener('click', () => void this.toggle('video'));
+    $('call-write').addEventListener('click', () => $('call').classList.toggle('writing'));
     $('call-end').addEventListener('click', () => this.end());
   }
-  get active(): boolean { return !!this.id; }
-  has(user: string): boolean { return this.members.has(user) || this.invited.has(user); }
+  get active(): boolean { return this.links.size > 0; }
+  has(user: string): boolean { return this.links.has(user); }
+  /** Somebody would like to talk, but we have turned it off or left. */
+  asks(user: string): boolean { return this.theirs.has(user) && !this.mine.has(user); }
+  get wanted(): boolean { return this.choice ?? this.ctx.auto(); }
 
-  async invite(user: string): Promise<void> {
-    if (this.has(user) || this.starting) return;
-    if (this.members.size + this.invited.size + 1 >= MAX_CALL) return toast(t('callFull', MAX_CALL));
-    if (!this.id) {
-      if (!(await this.open(true))) return;
-      this.id = crypto.randomUUID();
-      this.show();
-    }
-    this.ctx.net.call({ t: 'invite', id: this.id, members: [this.ctx.net.self, ...this.members] }, user);
-    this.invited.set(user, setTimeout(() => this.missed(user), RING_MS));
-    toast(t('calling', this.ctx.nameOf(user)));
-    track('call_invite', { group: this.members.size > 0 });
+  /** A few times per second: who is here? */
+  tick(now: number): void {
+    const others = this.ctx.others(), found = circleOf(this.ctx.me, others, this.links);
+    for (const user of [...this.since.keys()]) if (!found.includes(user)) this.since.delete(user);
+    for (const user of found) if (!this.since.has(user)) this.since.set(user, now);
+    if (found.length === 0) this.choice = null;
+    const here = this.wanted ? found.filter((user) => this.mine.has(user) || now - this.since.get(user)! >= DWELL_MS) : [];
+    for (const user of [...this.mine]) if (!here.includes(user)) this.say(user, false);
+    if (here.length && !this.awake) void this.wake();
+    if (this.awake && !this.opening) for (const user of here) if (!this.mine.has(user)) this.say(user, true);
+    for (const user of this.links) { const p = others.get(user), video = this.tiles.get(user)?.querySelector('video'); if (p && video) video.volume = Math.min(1, Math.max(0.35, 1.3 - Math.hypot(p.x - this.ctx.me.x, p.z - this.ctx.me.z) / 10)); }
+    if (this.active || here.length) this.aloneSince = now;
+    else if (this.awake && !this.opening && now - this.aloneSince > GRACE_MS) void this.rest();
+  }
+  /** The player wants to talk to the people here, even though chats do not start by themselves or they have left this one. */
+  start(): void { this.choice = true; }
+  /** Leaves the chat. It only starts again after the player has been alone. */
+  end(): void {
+    this.choice = false;
+    for (const user of [...this.mine]) this.say(user, false);
+    void this.rest();
   }
 
   receive(user: string, m: CallMessage): void {
-    const { net } = this.ctx, mine = m.id === this.id && !!this.id;
-    switch (m.t) {
-      case 'invite':
-        if (mine || this.ringing || this.id || this.starting || this.ctx.busy() || !this.ctx.near(user) || !m.members.includes(user) || (this.quiet.get(user) ?? 0) > Date.now()) return void (mine || net.call({ t: 'decline', id: m.id }, user));
-        return this.ring(user, m.id, m.members);
-      case 'join':
-        if (!mine || this.members.size + 1 >= MAX_CALL) return;
-        // Whoever invited them passes on the up-to-date list, so that nobody is missed.
-        if (this.invited.has(user)) { this.settle(user); net.call({ t: 'welcome', id: m.id, members: [net.self, ...this.members] }, user); }
-        return this.add(user);
-      case 'welcome':
-        if (mine && this.members.has(user)) for (const other of m.members) if (other !== net.self && !this.members.has(other) && !net.blocked.has(other)) { net.call({ t: 'join', id: m.id }, other); this.add(other); }
-        return;
-      case 'decline':
-        if (mine && this.invited.has(user)) this.missed(user);
-        return;
-      case 'leave':
-        if (this.ringing?.id === m.id && this.ringing.from === user) this.ringing.close();
-        if (mine) this.remove(user);
-        return;
-      case 'chat':
-        if (mine && this.members.has(user)) this.line(this.ctx.nameOf(user), m.text);
-    }
+    if (m.t === 'chat') { if (this.links.has(user)) this.line(this.ctx.nameOf(user), m.text); return; }
+    if (m.on) this.theirs.add(user); else this.theirs.delete(user);
+    this.settle(user);
   }
   stream(user: string, stream: MediaStream): void {
     this.streams.set(user, stream);
-    if (this.members.has(user)) this.tile(user);
+    if (this.links.has(user)) this.tile(user);
   }
-  left(user: string): void {
-    this.streams.delete(user);
-    if (this.ringing?.from === user) this.ringing.close();
-    if (this.invited.has(user)) this.missed(user);
-    this.remove(user);
-  }
+  /** They have closed the game */
+  left(user: string): void { this.mine.delete(user); this.theirs.delete(user); this.since.delete(user); this.settle(user); this.streams.delete(user); }
+  /** We have blocked them */
+  drop(user: string): void { if (this.mine.has(user)) this.say(user, false); this.left(user); }
 
-  private ring(from: string, id: string, members: string[]): void {
-    const others = members.filter((m) => m !== this.ctx.net.self && !this.ctx.net.blocked.has(m)).slice(0, MAX_CALL - 1);
-    const sound = setInterval(() => play('ring'), 1800);
-    play('ring');
-    const answer = async (video: boolean | null) => {
-      close();
-      if (video === null) { this.quiet.set(from, Date.now() + QUIET_MS); return this.ctx.net.call({ t: 'decline', id }, from); }
-      if (!(await this.open(video))) return this.ctx.net.call({ t: 'decline', id }, from);
-      this.id = id;
-      this.show();
-      this.ctx.net.call({ t: 'join', id }, others);
-      others.forEach((user) => this.add(user));
-      track('call_accept', { video, size: others.length + 1 });
-    };
-    const dialog = el('div', { class: 'ring', role: 'alertdialog' },
-      el('strong', {}, others.length > 1 ? t('callFromGroup', this.ctx.nameOf(from), others.length) : t('callFrom', this.ctx.nameOf(from))),
-      el('p', {}, t('callHint')),
-      el('div', { class: 'row' },
-        el('button', { class: 'primary', onclick: () => void answer(true) }, t('acceptVideo')),
-        el('button', { onclick: () => void answer(false) }, t('acceptAudio')),
-        el('button', { onclick: () => void answer(null) }, t('decline'))));
-    const patience = setTimeout(() => { close(); this.ctx.net.call({ t: 'decline', id }, from); }, RING_MS);
-    const close = () => { clearInterval(sound); clearTimeout(patience); dialog.remove(); this.ringing = null; };
-    this.ringing = { id, from, close };
-    document.body.append(dialog);
-  }
-
-  private async open(video: boolean): Promise<boolean> {
-    this.starting = true;
-    const audio = { echoCancellation: true, noiseSuppression: true };
-    try {
-      this.media = await navigator.mediaDevices.getUserMedia({ audio, video: video && { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20, max: 24 }, facingMode: 'user' } })
-        // No camera, or it is taken: better sound alone than no call
-        .catch((error) => { if (video) return navigator.mediaDevices.getUserMedia({ audio }); throw error; });
-      return true;
-    } catch {
-      toast(t('noMedia'));
-      return false;
-    } finally {
-      this.starting = false;
-    }
-  }
-
-  private add(user: string): void {
-    if (this.members.has(user) || !this.media || !this.ctx.net.users.has(user)) return;
-    this.members.add(user);
-    this.ctx.net.addStream(this.media, user);
-    this.tile(user);
-    toast(t('joinedCall', this.ctx.nameOf(user)));
-  }
-  private remove(user: string): void {
-    if (!this.members.delete(user)) return;
-    if (this.media) this.ctx.net.removeStream(this.media, user);
-    this.tiles.get(user)?.remove();
-    this.tiles.delete(user);
-    toast(t('leftCall', this.ctx.nameOf(user)));
-    if (this.members.size === 0 && this.invited.size === 0) this.end();
-  }
-  private settle(user: string): void { clearTimeout(this.invited.get(user)); this.invited.delete(user); }
-  private missed(user: string): void {
+  private say(user: string, on: boolean): void {
+    if (on) this.mine.add(user); else this.mine.delete(user);
+    this.ctx.net.call({ t: 'here', on }, user);
     this.settle(user);
-    toast(t('declined', this.ctx.nameOf(user)));
-    if (this.members.size === 0 && this.invited.size === 0) this.end();
   }
-
-  end(): void {
-    if (!this.id) return;
-    this.ctx.net.call({ t: 'leave', id: this.id }, [...this.members, ...this.invited.keys()]);
-    for (const user of [...this.invited.keys()]) this.settle(user);
-    if (this.media) for (const user of this.members) this.ctx.net.removeStream(this.media, user);
-    this.media?.getTracks().forEach((track_) => track_.stop());
-    this.media = null;
-    this.members.clear();
-    this.tiles.clear();
-    this.id = '';
-    $('call').hidden = true;
-    $('call-tiles').replaceChildren();
-    $('call-log').replaceChildren();
-    toast(t('callEnded'));
-  }
-
-  private show(): void {
-    $('call').hidden = false;
-    this.tile('');
-    for (const [kind, id] of [['audio', 'call-mic'], ['video', 'call-cam']] as const) {
-      const tracks = this.media!.getTracks().filter((x) => x.kind === kind);
-      $(id).hidden = tracks.length === 0;
-      $(id).setAttribute('aria-pressed', 'true');
+  private settle(user: string): void {
+    const on = this.mine.has(user) && this.theirs.has(user) && this.ctx.net.users.has(user);
+    if (on === this.links.has(user)) return;
+    if (on) {
+      if (!this.active) { play('good'); track('talk'); this.tile(''); this.buttons(); }
+      this.links.add(user);
+      if (this.media) this.ctx.net.addStream(this.media, user);
+      this.tile(user);
+    } else {
+      this.links.delete(user);
+      if (this.media) this.ctx.net.removeStream(this.media, user);
+      this.streams.delete(user);
+      this.tiles.get(user)?.remove();
+      this.tiles.delete(user);
+      if (!this.active) { this.tiles.clear(); $('call-tiles').replaceChildren(); $('call-log').replaceChildren(); }
     }
+    $('call').hidden = !this.active;
   }
-  /** `user` is empty for ourselves. */
+
+  // ------------------------------------------------------------- Camera and microphone
+
+  /** Only the browser asks for permission, and only at the first meeting. Whoever refuses can still read, write and listen. */
+  private async wake(): Promise<void> {
+    if (this.opening) return;
+    if (!this.media && !this.refused && (wants('audio') || wants('video'))) await this.open();
+    for (const track_ of this.media?.getTracks() ?? []) track_.enabled = wants(track_.kind as Kind);
+    this.awake = true;
+    this.aloneSince = performance.now();
+  }
+  private async open(): Promise<void> {
+    this.opening = true;
+    const audio = wants('audio') && { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    const video = wants('video') && { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20, max: 24 }, facingMode: 'user' };
+    // A missing or busy camera should not stop the sound, and the other way round.
+    for (const wish of [{ audio, video }, { audio, video: false }, { audio: false, video }]) {
+      if (!wish.audio && !wish.video) continue;
+      try { this.media = await navigator.mediaDevices.getUserMedia(wish); break; } catch (error) {
+        if ((error as Error).name === 'NotAllowedError') break; // Asking again would be pushy.
+      }
+    }
+    this.refused = !this.media;
+    if (this.refused) toast(t('noMedia'));
+    this.opening = false;
+  }
+  /** Nobody is here any more: the camera goes off. */
+  private async rest(): Promise<void> {
+    this.awake = false;
+    const allowed = async (name: string) => (await navigator.permissions.query({ name: name as PermissionName })).state === 'granted';
+    // Some browsers ask again as soon as the camera has been released. There it only pauses.
+    const lasting = await Promise.all([allowed('camera'), allowed('microphone')]).then((all) => all.every(Boolean), () => false);
+    if (this.awake || this.active) return;
+    for (const track_ of this.media?.getTracks() ?? []) if (lasting) track_.stop(); else track_.enabled = false;
+    if (lasting) this.media = null;
+  }
+  private async toggle(kind: Kind): Promise<void> {
+    if (this.opening) return;
+    const has = this.media?.getTracks().find((x) => x.kind === kind), on = !has?.enabled;
+    save(PREFERENCE[kind], on ? null : 'off');
+    if (has) has.enabled = on;
+    else {
+      const old = this.media;
+      this.media = null;
+      await this.open();
+      if (!this.media) this.media = old;
+      else {
+        for (const user of this.links) { if (old) this.ctx.net.removeStream(old, user); this.ctx.net.addStream(this.media, user); }
+        old?.getTracks().forEach((x) => x.stop());
+      }
+      if (this.active) this.tile('');
+    }
+    this.buttons();
+  }
+  private buttons(): void {
+    for (const [kind, id] of [['audio', 'call-mic'], ['video', 'call-cam']] as const) $(id).setAttribute('aria-pressed', String(this.media?.getTracks().some((x) => x.kind === kind && x.enabled) ?? false));
+  }
+
+  // ------------------------------------------------------------- Pictures and text
+
+  /** `user` is empty for ourselves. Everyone who listens has a tile, also without a camera. */
   private tile(user: string): void {
     const stream = user ? this.streams.get(user) : this.media;
     let node = this.tiles.get(user);
@@ -192,13 +188,9 @@ export class Calls {
       this.tiles.set(user, node);
       $('call-tiles').append(node);
     }
+    node.classList.toggle('blind', !stream?.getVideoTracks().length);
     const video = node.querySelector('video')!;
     if (stream && video.srcObject !== stream) { video.srcObject = stream; void video.play().catch(() => {}); }
-  }
-  private toggle(kind: 'audio' | 'video', id: string): void {
-    const tracks = this.media?.getTracks().filter((x) => x.kind === kind) ?? [];
-    for (const track_ of tracks) track_.enabled = !track_.enabled;
-    $(id).setAttribute('aria-pressed', String(tracks[0]?.enabled ?? false));
   }
   private line(who: string, text: string): void {
     const log = $('call-log');
@@ -207,3 +199,6 @@ export class Calls {
     log.scrollTop = log.scrollHeight;
   }
 }
+const PREFERENCE = { audio: 'mic', video: 'cam' } as const;
+/** The player can turn off microphone or camera, and it stays that way at the next meeting. */
+const wants = (kind: Kind) => load(PREFERENCE[kind]) !== 'off';
