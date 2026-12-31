@@ -589,6 +589,7 @@ async function start(name: string, look: number): Promise<void> {
     game: (user, message) => rounds.receive(user, message),
     call: (user, message) => calls.receive(user, message),
     stream: (user, stream) => calls.stream(user, stream),
+    direct: (user) => calls.direct(user),
     witness: (user, message) => void quests.receive(user, message),
   });
 }

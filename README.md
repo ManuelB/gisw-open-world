@@ -36,8 +36,8 @@ The quest book holds 25 quests. The story about a little griffin opens chapter b
 - The leaderboards are public: nickname or "Player" plus five characters, score and time are stored on public Nostr relays. Nobody should use their real name.
 - The public campus is open to everyone on the internet. For a class, open a private room under "Settings" and share the link.
 - In private rooms the video chat starts by itself when players stand close to each other, for up to six people, and ends when they walk away. On the public campus, where strangers can come along, both have to press “Video chat” first (`PUBLIC_TALK` in `src/main.ts`). Only the browser asks for the camera, once. Nobody's picture is sent before both browsers have seen each other close by, and everyone who listens has a tile, also without a camera. Alone, the camera is off. Microphone and camera can be turned off, the chat can be left, players can be blocked, and "Do not disturb" stops chats from starting by themselves.
-- WebRTC shows the IP address to the other players. The relays and the STUN servers of Google and Cloudflare see it as well.
-- There is no TURN server. Behind a strict firewall, as many schools have, players may not find each other.
+- WebRTC shows the IP address to the other players. The relays, the STUN servers of Google and the TURN servers of Metered see it as well.
+- Many networks allow no direct connection. Then a TURN server passes on the encrypted data, including video (`TURN` in `relays.mjs`). If that is not possible either, movements, games and text chat go through the Nostr relays, encrypted and about once per second (`src/detour.ts`). Sound and video do not work there.
 
 ## Development
 
@@ -54,7 +54,7 @@ npm run build        # static files in dist/
 film/voice.sh <folder>; node film/webcams.mjs <url> <folder>; node film/record.mjs <folder> de; python3 film/cut.py <folder> de
 ```
 
-Every push to `main` is tested and published on GitHub Pages. Relays are listed in `relays.mjs`; the Content Security Policy allows no others.
+Every push to `main` is tested and published on GitHub Pages. Relays are listed in `relays.mjs`; the Content Security Policy allows no others. The login for the TURN server is the secret `TURN`; `scripts/turn.sh` takes it from the clipboard. It ends up in the published page, as every browser needs it. Without it the game works too, with fewer direct connections.
 
 ## Credits
 
