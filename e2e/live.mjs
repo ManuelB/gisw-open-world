@@ -1,7 +1,8 @@
 // Smoke test of a published or built version with the public relays, in a private room. node e2e/live.mjs <url> <folder>
 import { chromium, devices } from 'playwright-core';
 import { newRoom } from './room.mjs';
-const [url, out] = process.argv.slice(2), room = newRoom(), errors = [];
+import { STATISTICS } from '../relays.mjs';
+const [url, out] = process.argv.slice(2), room = newRoom(), errors = [], began = Math.floor(Date.now() / 1000);
 const args = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'];
 const browsers = await Promise.all([1, 2].map(() => chromium.launch({ channel: 'chrome', args })));
 const open = async (browser, name, options) => {
@@ -30,6 +31,16 @@ await a.click('#menu button:nth-child(1)'); await a.click('.modes button:nth-chi
 await a.keyboard.down('KeyW'); await a.waitForTimeout(2600); await a.keyboard.up('KeyW');
 await a.screenshot({ path: `${out}/walk.png` });
 if (process.argv[4] === 'score') await score(); // sends a real result to the public leaderboard and deletes it again
+/** Relays that still have an entry with a score sent during this test */
+async function entries() {
+  const month = new Date().toISOString().slice(0, 7), found = await Promise.all(STATISTICS.map((url) => new Promise((done) => {
+    const socket = new WebSocket(url), hits = [], end = (note) => { clearTimeout(limit); socket.close(); done(hits.length ? url : note ?? ''); }, limit = setTimeout(() => end(`(${url} silent)`), 8000);
+    socket.onerror = () => end(`(${url} unreachable)`);
+    socket.onopen = () => socket.send(JSON.stringify(['REQ', 'x', { kinds: [30711], '#d': [`gisw-open-world:grund-math:${month}`], since: began }]));
+    socket.onmessage = ({ data }) => { const m = JSON.parse(data); if (m[0] === 'EVENT' && m[2].content.includes('"points"')) hits.push(m[2]); if (m[0] === 'EOSE') end(); };
+  })));
+  return found.filter(Boolean);
+}
 async function score() {
   await a.click('#menu button:nth-child(1)'); await a.click('.modes button:nth-child(3)'); await a.waitForTimeout(900);
   const at = () => a.evaluate(() => { const p = document.querySelector('#prompt'); return !p.hidden && /Mathe/.test(p.textContent); });
@@ -52,7 +63,8 @@ async function score() {
   await a.screenshot({ path: `${out}/leaderboard.png` });
   await a.keyboard.press('Escape'); await a.click('#menu button:nth-child(3)'); await a.click('#panel .danger');
   await a.waitForSelector('#start-board button.primary');
-  check('Consent is withdrawn', true);
+  const left = await entries();
+  check('Consent is withdrawn and no relay shows the entry', left.length === 0, left.join(' '));
 }
 console.log(errors.length ? `Console:\n${[...new Set(errors)].join('\n')}` : 'No errors in the console');
 await Promise.all(browsers.map((x) => x.close()));

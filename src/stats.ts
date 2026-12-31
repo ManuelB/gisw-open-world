@@ -1,6 +1,7 @@
 import type { Leaderboard, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
 import { load, save } from './dom';
 import { BOARDS } from './games/stations';
+import { STATISTICS } from '../relays.mjs';
 
 /**
  * Statistics and leaderboards through Crypto Manager (https://github.com/ManuelB/crypto-manager). The SDK is only
@@ -54,8 +55,31 @@ export function watch(boardId: string, onChange: (view: View) => void): () => vo
 }
 
 export async function withdraw(): Promise<void> {
-  if (live) board?.removeAll();
+  let removals: { id: string }[] = [];
+  if (live) {
+    board?.removeAll();
+    removals = JSON.parse(localStorage.getItem(`cm:${OWNER.app}:scores-outbox`) ?? '[]');
+  }
   tracker?.consent(false);
   for (const key of ['consent', 'id', 'name', 'look', 'sound', 'dnd']) save(key, null);
-  await new Promise((done) => setTimeout(done, 1500)); // lets the withdrawal reach the relays
+  // The SDK is content with one relay. A removal has to reach every relay that may hold the entry, and there is no next visit.
+  if (removals.length) await Promise.all((TEST_RELAYS?.split(',') ?? STATISTICS).map((url) => tell(url, removals)));
+}
+
+/** Sends events to one relay and waits until it has answered all of them. Refused ones are repeated, for 12 seconds at most. */
+function tell(url: string, events: { id: string }[]): Promise<void> {
+  return new Promise((done) => {
+    const open = new Set(events.map((e) => e.id)), socket = new WebSocket(url);
+    const send = () => { if (socket.readyState === WebSocket.OPEN) for (const e of events) if (open.has(e.id)) socket.send(JSON.stringify(['EVENT', e])); };
+    const again = setInterval(send, 3000), end = () => { clearInterval(again); clearTimeout(limit); socket.close(); done(); }, limit = setTimeout(end, 12000);
+    socket.onopen = send;
+    socket.onerror = end;
+    socket.onmessage = ({ data }) => {
+      try {
+        const [type, id, accepted, reason] = JSON.parse(data);
+        if (type === 'OK' && (accepted || /^(duplicate|replaced|deleted|blocked)/.test(String(reason)))) open.delete(id);
+      } catch { /* not for us */ }
+      if (!open.size) end();
+    };
+  });
 }
