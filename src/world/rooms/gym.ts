@@ -86,20 +86,19 @@ export async function build(): Promise<Zone> {
 
   // ---- Life
   const loose = new Loose(m, (kind, r) => sphere(kind, r, 2), leather, [[0, 9.4, -2.6], [0, -8.2, 1.8], [1, 2.3, 3.4], [1, -2.6, -2.2], [3, 6.2, 1.2], [2, -11.6, -3.4], [0, 11.8, 4.6]]);
-  const leaves = falling(b), who = new THREE.Vector3(), whole = { ...zone, bounds: { ...zone.bounds } }; // the balls may roll everywhere
+  const leaves = falling(b), who = new THREE.Vector3(), camera = (zone.camera = { ...zone.bounds });
   let left = -X;
-  let sun: THREE.DirectionalLight | undefined;
-  zone.update = (dt, seconds) => {
+  zone.update = (dt, seconds, here) => {
     clock.value = seconds % 3600;
-    // The game does not tell a place where the player is, but the sun always points at them.
-    sun ??= b.group.parent?.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight);
-    const me = sun ? who.copy(sun.target.position).setX(sun.target.position.x - OX) : null;
+    const me = who.copy(here[0]!).setX(here[0]!.x - OX);
     // The camera only gets behind the glass wall together with the player, otherwise it would look through bars and shelves.
-    if (me) { const goal = me.x < -X + 0.4 ? STORE : -X; left += Math.max(-9 * dt, Math.min(3.5 * dt, goal - left)); zone.bounds.x0 = OX + Math.min(left, me.x - 0.9); }
+    const goal = me.x < -X + 0.4 ? STORE : -X;
+    left += Math.max(-9 * dt, Math.min(3.5 * dt, goal - left));
+    camera.x0 = OX + Math.min(left, me.x - 0.9);
     let n = 0;
-    for (const o of b.group.parent?.children ?? []) if (n < PEOPLE && o !== b.group && o.visible && o instanceof THREE.Group && Math.abs(o.position.x - OX) < 20 && Math.abs(o.position.z) < Z) people.value[n++]!.set(o.position.x - OX, o.position.z, o.position.y);
+    for (const p of here) if (n < PEOPLE) people.value[n++]!.set(p.x - OX, p.z, p.y);
     while (n < PEOPLE) people.value[n++]!.set(0, 1e3, 0);
-    swing(dt, me); loose.update(dt, me, whole, OX); leaves(seconds);
+    swing(dt, me); loose.update(dt, me, zone, OX); leaves(seconds);
     const now = new Date();
     if (now.getMinutes() !== minute) { minute = now.getMinutes(); scoreboard((time.image as HTMLCanvasElement).getContext('2d')!, now); time.needsUpdate = true; }
   };

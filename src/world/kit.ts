@@ -21,6 +21,8 @@ export interface Zone {
   group: THREE.Group;
   /** Where players and, indoors, the camera can be */
   bounds: Box;
+  /** Keeps the camera in a smaller part of the room, for example out of a store room */
+  camera?: Box;
   height?: number;
   boxes: Box[];
   walls: Point[][];
@@ -31,8 +33,8 @@ export interface Zone {
   finds: Find[];
   /** Height of the floor in metres, for steps, stages and hills. Nobody can walk up more than STEP at once. */
   ground?: (x: number, z: number) => number;
-  /** Runs before every picture while somebody is here. Must be cheap. */
-  update?: (dt: number, seconds: number) => void;
+  /** Runs before every picture while somebody is here. Must be cheap. `people` are the players in this place, ourselves first. */
+  update?: (dt: number, seconds: number, people: readonly THREE.Vector3[]) => void;
 }
 export const STEP = 0.45;
 

@@ -307,7 +307,7 @@ function turn(from: number, to: number, share: number): number {
 function placeCamera(): void {
   const height = me.y + 1.5, cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), s = Math.sin(view.yaw), c = Math.cos(view.yaw);
   let d = view.distance, x = me.x, z = me.z;
-  const b = zone.bounds;
+  const b = zone.camera ?? zone.bounds;
   if (zone.height) {
     const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
     x = clamp(me.x - s * cp * d, b.x0 + 0.25, b.x1 - 0.25); z = clamp(me.z - c * cp * d, b.z0 + 0.25, b.z1 - 0.25);
@@ -323,6 +323,7 @@ function placeCamera(): void {
 }
 
 const eye = new THREE.Vector3();
+const here: THREE.Vector3[] = [];
 let last = 0, sentAt = 0, sentKey = '', slowAt = 0, seenPeople = '';
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -339,7 +340,10 @@ function frame(now: number): void {
   adapt(dt);
   move(dt);
   me.y += ((zone.ground?.(me.x, me.z) ?? 0) - me.y) * (1 - Math.exp(-dt * 14));
-  zone.update?.(dt, now / 1000);
+  here.length = 0;
+  here.push(me.avatar!.group.position);
+  for (const [user, other] of others) if (distance(user) < Infinity) here.push(other.avatar.group.position);
+  zone.update?.(dt, now / 1000, here);
   for (const find of zone.finds) find.mesh.rotation.y += dt * 1.6;
   const waving = now < me.waveUntil, anim = waving ? ANIMS.indexOf('wave') : me.anim;
   me.avatar!.group.position.set(me.x, me.y, me.z);
@@ -347,14 +351,14 @@ function frame(now: number): void {
   me.avatar!.anim = ANIMS[anim]!;
   me.avatar!.phase = me.phase;
   me.avatar!.update(dt, me.speed);
-  const here = ZONES.indexOf(zone.id);
+  const place = ZONES.indexOf(zone.id);
   for (const other of others.values()) {
     const { avatar, at } = other;
-    avatar.group.visible = !!at && at.zone === here;
+    avatar.group.visible = !!at && at.zone === place;
     if (!at) continue;
     const px = other.x, pz = other.z, far = Math.hypot(at.x - px, at.z - pz) > 6, k = far ? 1 : 1 - Math.exp(-dt * 9);
     other.x += (at.x - px) * k; other.z += (at.z - pz) * k; other.yaw = turn(other.yaw, at.yaw, 1 - Math.exp(-dt * 10));
-    if (at.zone === here) other.y += ((zone.ground?.(other.x, other.z) ?? 0) - other.y) * (1 - Math.exp(-dt * 12));
+    if (at.zone === place) other.y += ((zone.ground?.(other.x, other.z) ?? 0) - other.y) * (1 - Math.exp(-dt * 12));
     avatar.group.position.set(other.x, other.y, other.z);
     avatar.group.rotation.y = other.yaw;
     avatar.anim = now < other.waveUntil ? 'wave' : ANIMS[at.anim]!;
@@ -374,7 +378,7 @@ function frame(now: number): void {
   renderer.render(scene, camera);
 
   // The more people, the fewer messages from each. Standing still costs next to nothing.
-  const position: Position = { zone: here, x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase }, key = JSON.stringify([here, me.x.toFixed(2), me.z.toFixed(2), me.yaw.toFixed(1), anim, me.phase.toFixed(1)]);
+  const position: Position = { zone: place, x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase }, key = JSON.stringify([place, me.x.toFixed(2), me.z.toFixed(2), me.yaw.toFixed(1), anim, me.phase.toFixed(1)]);
   const pause = Math.max(110, others.size * 9);
   if (now - sentAt > (key === sentKey ? 2500 : pause)) { net.position(position); sentAt = now; sentKey = key; }
   if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); }

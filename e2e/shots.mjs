@@ -12,6 +12,7 @@ const quiet = /WebSocket|ERR_CONNECTION_REFUSED|GPU stall|GL Driver Message/;
 page.on('pageerror', (e) => console.log(e.stack)); page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !quiet.test(m.text())) console.log(`${m.type()}: ${m.text()}`); });
 const loaded = []; let phase = 'start';
 page.on('response', async (r) => { if (r.url().includes('/assets/')) { const where = phase; const b = await r.body().catch(() => null); if (b) loaded.push([where, r.url().split('/assets/')[1], b.length]); } });
+await page.addInitScript(() => localStorage.setItem('gisw-open-world:film', 'offered'));
 await page.goto(url); await page.waitForSelector('#start-board input', { timeout: 60000 }); await page.click('#start-board button.primary'); await page.waitForSelector('#hud:not([hidden])');
 phase = zone;
 if (zone !== 'campus') { const t0 = Date.now(); await page.evaluate((z) => game.travel(z), zone); console.log(`room ready after ${Date.now() - t0} ms`); }
