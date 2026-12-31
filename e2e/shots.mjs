@@ -1,7 +1,7 @@
 // Pictures and numbers of one place. Needs Google Chrome and a dev server that was started with VITE_RELAYS=ws://localhost:1
 // node e2e/shots.mjs <url> <folder> <campus|kiga|grund|ober|gym|aula> "x,z,yaw[,pitch[,distance]]; …" [de|en] [phone]
 // x and z count from the middle of the room, as in the code. yaw 3.14 looks north (-z), 0 south, 1.57 east.
-// Free camera: "eye:x,y,z>x,y,z" (from > to), without the player in the way.
+// HUD=off hides everything but the world. Free camera: "eye:x,y,z>x,y,z" (from > to), without the player in the way.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 const [url, out, zone, list, language = 'de', phone] = process.argv.slice(2), OX = { campus: 0, kiga: 1000, grund: 1100, ober: 1200, gym: 1300, aula: 1400 }[zone];
@@ -14,6 +14,7 @@ const loaded = []; let phase = 'start';
 page.on('response', async (r) => { if (r.url().includes('/assets/')) { const where = phase; const b = await r.body().catch(() => null); if (b) loaded.push([where, r.url().split('/assets/')[1], b.length]); } });
 await page.addInitScript(() => localStorage.setItem('gisw-open-world:film', 'offered'));
 await page.goto(url); await page.waitForSelector('#start-board input', { timeout: 60000 }); await page.click('#start-board button.primary'); await page.waitForSelector('#hud:not([hidden])');
+if (process.env.HUD === 'off') await page.addStyleTag({ content: '#hud { opacity: 0 }' });
 phase = zone;
 if (zone !== 'campus') { const t0 = Date.now(); await page.evaluate((z) => game.travel(z), zone); console.log(`room ready after ${Date.now() - t0} ms`); }
 await page.waitForTimeout(1500);
