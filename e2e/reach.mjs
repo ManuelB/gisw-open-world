@@ -10,19 +10,25 @@ await page.goto(url); await page.click('#start-board button.primary'); await pag
 for (const zone of only?.split(',') ?? ['campus', 'kiga', 'grund', 'ober', 'gym', 'aula']) {
   await page.evaluate((z) => game.travel(z), zone); await page.waitForFunction((z) => game.zone.id === z, zone);
   const r = await page.evaluate(async () => {
-    const { collide, STEP } = await import('/src/world/kit.ts'), zone = game.zone, s = zone.id === 'campus' ? 0.5 : 0.2, R = 0.35;
-    const key = (i, j) => i * 100003 + j, height = (x, z) => zone.ground?.(x, z) ?? 0, seen = new Map(), open = [];
-    const visit = (x, z, y) => { const i = Math.round(x / s), j = Math.round(z / s), k = key(i, j); if (!seen.has(k)) { seen.set(k, { x, z, y, i, j }); open.push(k); } };
-    visit(zone.spawn.x, zone.spawn.z, height(zone.spawn.x, zone.spawn.z));
-    while (open.length) {
-      const at = seen.get(open.pop());
-      for (const [dx, dz] of [[s, 0], [-s, 0], [0, s], [0, -s]]) {
-        const [px, pz] = collide(zone, at.x + dx, at.z + dz, R), p = { x: px, z: pz }, y = height(px, pz);
-        if (Math.hypot(p.x - at.x, p.z - at.z) > s * 0.5 && y - at.y <= STEP) visit(p.x, p.z, y);
+    const { collide, STEP } = await import('/src/world/kit.ts'), zone = game.zone, R = 0.35, height = (x, z) => zone.ground?.(x, z) ?? 0;
+    const walk = (from, s, limit = Infinity) => {
+      const key = (i, j) => i * 100003 + j, seen = new Map(), open = [];
+      const visit = (x, z, y) => { const k = key(Math.round(x / s), Math.round(z / s)); if (!seen.has(k)) { seen.set(k, { x, z, y }); open.push(k); } };
+      visit(from.x, from.z, height(from.x, from.z));
+      while (open.length) {
+        const at = seen.get(open.pop());
+        for (const [dx, dz] of [[s, 0], [-s, 0], [0, s], [0, -s]]) {
+          if (seen.has(key(Math.round((at.x + dx) / s), Math.round((at.z + dz) / s))) || Math.hypot(at.x + dx - from.x, at.z + dz - from.z) > limit) continue;
+          const [x, z] = collide(zone, at.x + dx, at.z + dz, R), y = height(x, z);
+          if (Math.hypot(x - at.x, z - at.z) > s * 0.5 && y - at.y <= STEP) visit(x, z, y);
+        }
       }
-    }
-    const spots = [...seen.values()], best = (f) => spots.reduce((m, p) => Math.min(m, f(p)), Infinity);
-    return { fields: spots.length, highest: Math.max(...spots.map((p) => p.y)), spots: zone.spots.map((t) => [t.station ?? (t.to ? `door ${t.to}` : 'talk'), best((p) => Math.hypot(p.x - t.x, p.z - t.z)), t.r]), finds: zone.finds.map((f) => [f.id, best((p) => Math.hypot(p.x - f.x, p.z - f.z) + Math.max(0, Math.abs(f.y - p.y - 0.8) - 1))]) };
+      return [...seen.values()];
+    };
+    const spots = walk(zone.spawn, zone.id === 'campus' ? 0.6 : 0.2), best = (f) => spots.reduce((m, p) => Math.min(m, f(p)), Infinity);
+    // Narrow stairs and towers fall through the coarse grid of the campus, so we look again with a fine one.
+    if (zone.id === 'campus') for (const f of zone.finds) { const off = (p) => Math.hypot(p.x - f.x, p.z - f.z) + Math.max(0, Math.abs(f.y - p.y - 0.8) - 1); if (best(off) > 0.9) spots.push(...walk(spots.reduce((m, p) => (off(p) < off(m) ? p : m)), 0.2, 22)); }
+    return { fields: spots.length, highest: spots.reduce((m, p) => Math.max(m, p.y), -Infinity), spots: zone.spots.map((t) => [t.station ?? (t.to ? `door ${t.to}` : 'talk'), best((p) => Math.hypot(p.x - t.x, p.z - t.z)), t.r]), finds: zone.finds.map((f) => [f.id, best((p) => Math.hypot(p.x - f.x, p.z - f.z) + Math.max(0, Math.abs(f.y - p.y - 0.8) - 1))]) };
   });
   const bad = [...r.spots.filter(([, d, reach]) => d >= reach), ...r.finds.filter(([, d]) => d > 0.9)];
   failed ||= bad.length > 0;

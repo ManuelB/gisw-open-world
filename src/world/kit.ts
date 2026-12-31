@@ -35,7 +35,8 @@ export interface Zone {
   light: Light;
   finds: Find[];
   /** Height of the floor in metres, for steps, stages and hills. Nobody can walk up more than STEP at once. */
-  ground?: (x: number, z: number) => number;
+  /** `from`: only what is below this height counts. The camera under a balcony asks for the ground, not for the balcony. */
+  ground?: (x: number, z: number, from?: number) => number;
   /** Height of whatever stands there: columns, parapets, galleries. The camera stays in front of it or looks over it. */
   top?: (x: number, z: number) => number;
   /** Runs before every picture while somebody is here. Must be cheap. `people` are the players in this place, ourselves first. */

@@ -29,12 +29,10 @@ export async function build(): Promise<Zone> {
   const [heights, L, distant] = await Promise.all([fetch(asset('relief.bin')).then((r) => r.arrayBuffer()), looks(), new THREE.TextureLoader().loadAsync(asset('far-trees.webp'))]);
   distant.colorSpace = THREE.SRGBColorSpace;
   const R = new Relief(heights), b = new Builder(), signs = new Signs(), clock = { value: 0 };
-  const me = { x: -43, z: -17 }, eye = new THREE.Vector3(-43, 0, -17), look = new THREE.Vector3(-0.9, 0, -0.45), last = { x: 0, z: 0 };
-  /** Below a balcony the camera needs the ground, not the balcony. It asks for a place close to where it was in the picture before. */
-  const height = (x: number, z: number) => { last.x = x; last.z = z; const y = R.floor(x, z); return y > eye.y && Math.hypot(x - eye.x, z - eye.z) < 1.5 ? R.land(x, z) : y; };
+  const me = { x: -43, z: -17 }, eye = new THREE.Vector3(-43, 0, -17), look = new THREE.Vector3(-0.9, 0, -0.45);
   const zone: Zone = {
     id: 'campus', group: b.group, bounds: { x0: -185, x1: 112, z0: -178, z1: 92 }, boxes: b.boxes, finds: b.finds, walls: [], posts: [], spots: [],
-    spawn: { x: -43, z: -17, yaw: -2.3 }, ground: (x, z) => height(x, z),
+    spawn: { x: -43, z: -17, yaw: -2.3 }, ground: (x, z, from = Infinity) => { const y = R.floor(x, z); return y > from ? R.land(x, z) : y; },
     light: { env: 'autumn_park', envIntensity: 0.5, sky: 0.75, sun: 3.4, sunFrom: SUN, background: '#bcd3e4', fog: { color: '#c3d5e2', near: 120, far: 620 } },
   };
   const solid: Solid = {
@@ -83,8 +81,7 @@ export async function build(): Promise<Zone> {
   // Before every picture, on the start screen as well, where main.ts does not call zone.update
   G.grass.onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); const e = camera.matrixWorld.elements, l = Math.hypot(e[8]!, e[10]!) || 1; look.set(-e[8]! / l, 0, -e[10]! / l); wood.update(eye.x, eye.z, look.x, look.z); clock.value = wind.value = G.clock.value = performance.now() / 1000; };
   zone.update = (dt: number, seconds: number, people?: readonly THREE.Vector3[]) => {
-    const self = people?.[0] ?? last; // without the list: main.ts asks for the ground below the player just before this
-    me.x = self.x; me.z = self.z;
+    if (people?.[0]) { me.x = people[0].x; me.z = people[0].z; }
     calm.update(dt, seconds, me); alive.update(dt, seconds, me);
   };
   return zone;

@@ -357,11 +357,11 @@ function placeCamera(): void {
     }
     x = me.x - s * cp * d; z = me.z - c * cp * d;
   }
-  camera.position.set(x, Math.min((zone.height ?? 99) - 0.3, Math.max((zone.ground?.(x, z) ?? 0) + 0.35, height + 0.35 + sp * d)), z);
+  camera.position.set(x, Math.min((zone.height ?? 99) - 0.3, Math.max((zone.ground?.(x, z, height) ?? 0) + 0.35, height + 0.35 + sp * d)), z);
   camera.lookAt(me.x + s * 0.8, height, me.z + c * 0.8);
 }
 
-const eye = new THREE.Vector3();
+const eye = new THREE.Vector3(), along = new THREE.Vector3();
 const here: THREE.Vector3[] = [];
 let last = 0, sentAt = 0, sentKey = '', slowAt = 0, seenPeople = '';
 function frame(now: number): void {
@@ -415,8 +415,11 @@ function frame(now: number): void {
   for (const child of zone.group.children) if (child instanceof THREE.Sprite) child.visible = child.position.distanceToSquared(eye.copy(camera.position).sub(zone.group.position)) > 9;
   if (!zone.light.hall) {
     const [fx, fy, fz] = zone.light.sunFrom ?? SUN_FROM;
-    sun.target.position.copy(me.avatar!.group.position);
-    sun.position.set(me.x + fx, fy, me.z + fz);
+    // In whole pixels of the shadow, or all edges would flicker while walking
+    const pixel = (sun.shadow.camera.right * 2) / sun.shadow.mapSize.x, at = sun.target.position.copy(me.avatar!.group.position);
+    along.setFromMatrixColumn(sun.shadow.camera.matrixWorld, 0); at.addScaledVector(along, Math.round(at.dot(along) / pixel) * pixel - at.dot(along));
+    along.setFromMatrixColumn(sun.shadow.camera.matrixWorld, 1); at.addScaledVector(along, Math.round(at.dot(along) / pixel) * pixel - at.dot(along));
+    sun.position.set(at.x + fx, at.y + fy, at.z + fz);
   }
   renderer.render(scene, camera);
 
