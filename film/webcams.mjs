@@ -16,7 +16,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=v
 await Promise.all(Object.entries(CAMS).filter(([cam]) => !process.argv[4] || process.argv[4].includes(cam)).map(async ([cam, { look, zone, at: [x, z], wave, joy, squat }]) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } }), page = await context.newPage();
   page.on('pageerror', (e) => console.log(cam, e.message));
-  await context.addInitScript(() => localStorage.setItem('gisw-open-world:film', 'offered'));
+  await context.addInitScript(() => { localStorage.setItem('gisw-open-world:film', 'offered'); localStorage.setItem('gisw-open-world:videos', 'off'); });
   await page.goto(url); await page.waitForSelector('#start-board input', { timeout: 60000 });
   await page.evaluate(async (look) => { const { pack } = await import('/src/avatar/looks.ts'); localStorage.setItem('gisw-open-world:look', JSON.stringify(pack(look))); }, look);
   await page.reload(); await page.waitForSelector('#start-board input'); await page.click('#start-board button.primary'); await page.waitForSelector('#hud:not([hidden])');

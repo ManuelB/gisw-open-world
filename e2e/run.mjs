@@ -190,6 +190,7 @@ async function run(part, code) {
   let sockets = 0;
   const player = async (locale, name) => {
     const context = await browser.newContext({ locale, viewport: { width: 1100, height: 700 }, permissions: ['camera', 'microphone'] }), page = await context.newPage();
+    await page.addInitScript(() => localStorage.setItem('gisw-open-world:videos', 'off')); // the learning videos have their own test
     await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
     page.setDefaultTimeout(15000);
     page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });

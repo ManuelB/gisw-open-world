@@ -90,7 +90,7 @@ export class Videos {
     this.box.replaceChildren(
       el('header', {}, el('strong', {}, name), ...(languages.length > 1 ? languages.map((l) => el('button', { 'aria-label': FULL[l], title: FULL[l], 'aria-pressed': String(l === now), onclick: () => { this.language = l; this.show(); this.onClose(); } }, FLAGS[l])) : []), close),
       el('div', { class: 'player' }, this.frame = this.player(id, now)),
-      el('p', { class: 'dim', title: video.title }, el('span', {}, video.title), `· ${video.channel} · ${clock(video.seconds)}${languages.length < 2 ? ` · ${now === 'de' ? say('nur auf Deutsch', 'in German only') : say('nur auf Englisch', 'in English only')}` : ''}`));
+      el('p', { class: 'dim', title: video.title }, el('span', {}, video.title), el('span', {}, video.channel), el('span', {}, `${clock(video.seconds)}${languages.length < 2 ? ` · ${now === 'de' ? say('nur auf Deutsch', 'only in German') : say('nur auf Englisch', 'only in English')}` : ''}`)));
     hush(!this.calling);
   }
 
