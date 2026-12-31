@@ -66,7 +66,7 @@ function walk(row: HTMLElement): void {
 }
 
 interface Stage { show(look: number, joy: boolean): void; look(view: Tab['view']): void }
-const VIEWS = { face: { y: 1.24, size: 0.78, yaw: 0 }, body: { y: 0.79, size: 1.78, yaw: 0 }, back: { y: 0.9, size: 1.35, yaw: Math.PI - 0.5 } };
+const VIEWS = { face: { y: 1.25, size: 0.86, yaw: 0 }, body: { y: 0.79, size: 1.78, yaw: 0 }, back: { y: 0.9, size: 1.35, yaw: Math.PI - 0.5 } };
 /** The character moves and turns in its own small picture. It stops for good when the start screen is gone. */
 function preview(canvas: HTMLCanvasElement, first: number, big: () => THREE.WebGLRenderer, restore: () => void): Stage {
   const avatar = new Avatar(first, ' '), small = new THREE.Scene(), eye = new THREE.PerspectiveCamera(24, canvas.width / canvas.height, 0.1, 20), at = { ...VIEWS.body }, floor = new THREE.Mesh(new THREE.CircleGeometry(0.42, 48), new THREE.MeshBasicMaterial({ color: '#0b2329', transparent: true, opacity: 0.35 }));
