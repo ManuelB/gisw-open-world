@@ -357,8 +357,8 @@ function frame(now: number): void {
     avatar.update(dt, far ? 0 : Math.hypot(other.x - px, other.z - pz) / dt);
   }
   placeCamera();
-  const free = (globalThis as { game?: { eye?: { from: [number, number, number]; to: [number, number, number] } | null } }).game?.eye; // only in tests
-  me.avatar!.group.visible = !free;
+  const free = (globalThis as { game?: { eye?: { from: [number, number, number]; to: [number, number, number]; me?: boolean } | null } }).game?.eye; // only in tests
+  me.avatar!.group.visible = !free || !!free.me;
   if (free) { camera.position.set(...free.from); camera.lookAt(...free.to); }
   // Signs right in front of the camera would hide everything.
   for (const child of zone.group.children) if (child instanceof THREE.Sprite) child.visible = child.position.distanceToSquared(eye.copy(camera.position).sub(zone.group.position)) > 9;

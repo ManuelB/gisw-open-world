@@ -8,14 +8,24 @@ A multiplayer 3D browser game on the campus of the German International School W
 | --- | --- |
 | Kindergarten, elementary school, upper school | Maths, German and English, each at the level of the room |
 | Gym | Squats, jumping jacks, high knees, arm raises. The webcam counts, a voice counts along |
+| Assembly hall | Meeting place for a class |
+| Campus | Golden feathers to find, friendship circle |
 
 Every game can be played alone, against each other or together towards a team goal, and has a leaderboard that starts anew every month.
+
+## Quests
+
+The quest book holds 25 quests. The story about a little griffin opens chapter by chapter with points from the mini games and feathers hidden in every place; some quests need two or three players. Others happen in real life: brushing teeth for a week, reading ten times ten minutes, five activities on Seesaw, timing the school bus, picking up litter, visiting a library. [What research says about this](docs/FORSCHUNG.md) (German).
+
+- **Bound to the player.** Every browser creates a key that cannot be read out. All entries are signed with it and chained, so quests copied from somebody else are worth nothing. Tasks for several players need the signed confirmation of the others. This also means that quests cannot be moved to another device.
+- **Private.** Everyday quests, photos, places and bus times never leave the device. Of a litter photo only a fingerprint of 64 bits is kept.
+- **No prizes.** The game runs without a server, so a skilled person can cheat for themselves. Points and quests must never decide about marks or prizes.
 
 ## How it works
 
 - **No server.** Public [Nostr](https://nostr.com) relays introduce the browsers to each other ([Trystero](https://github.com/dmotz/trystero)), after that they talk directly through WebRTC. From nine players on, messages hop from player to player instead of everyone being connected to everyone.
 - **Campus.** Buildings, paths, fields and trees come from [OpenStreetMap](https://www.openstreetmap.org/#map=18/39.010535/-77.176949). `scripts/osm.mjs` turns an extract into `src/world/osm.json`. The terrain is flat, because the map has no heights.
-- **Rooms.** Modelled after photos on the school's website: the chalkboard wall and the month carpet of the preschool, the library corner with the red bench, the chemistry room, the stripes in the gym. They give an impression and are not true to scale. The photos themselves are not part of the game or this repository.
+- **Rooms.** Modelled after photos on the school's website, including the [pictures of the opening in 1975](https://giswashington.org/historical-photos-documents.html). They give an impression and are not true to scale. The photos themselves are not part of the game or this repository.
 - **Motion tracking.** [MediaPipe](https://ai.google.dev/edge/mediapipe) runs in the browser. The picture is not sent anywhere.
 - **Statistics and leaderboards.** [Crypto Manager](https://github.com/ManuelB/crypto-manager). Only on manuelb.github.io, so that copies of this repository send nothing to its owner.
 
@@ -38,10 +48,11 @@ npm run dev
 npm test
 npm run test:e2e     # several players in Google Chrome, with a local relay
 npm run build        # static files in dist/
+node film/record.mjs # records the film that explains the game
 ```
 
 Every push to `main` is tested and published on GitHub Pages. Relays are listed in `relays.mjs`; the Content Security Policy allows no others.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Font Andika by SIL, OFL. The licences of all libraries are in `licenses.txt` next to the game. `tests/fixtures/jumping-jacks.json` contains body landmarks from two videos on Wikimedia Commons (CC BY 3.0), named in the file.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Font Andika by SIL, OFL. Models, materials and light come mostly from [Poly Haven](https://polyhaven.com) (CC0), all authors are in `credits.txt` next to the game and in `public/assets/*/credits.json`; `scripts/assets.mjs` fetches and compresses them. The voices in the film are Thorsten (CC0) and Ryan (CC BY-NC-SA 4.0), spoken by [Piper](https://github.com/OHF-Voice/piper1-gpl). The licences of all libraries are in `licenses.txt` next to the game. `tests/fixtures/jumping-jacks.json` contains body landmarks from two videos on Wikimedia Commons (CC BY 3.0), named in the file.
