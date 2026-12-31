@@ -161,6 +161,7 @@ export async function SCENES({ player, record, DE, only, length }) {
       gym: [[-9, 3, 11, 0, 1.6, -4], [-3, 2.4, 9, 2, 1.8, -6]], aula: [[12, 5.4, 11, -2, 0, -3], [4, 3.6, 10, -2, 0.6, -6]],
     }, name = { kiga: say('Kindergarten', 'Kindergarten'), grund: say('Grundschule', 'Elementary school'), ober: say('Oberschule', 'Upper school'), gym: say('Turnhalle', 'Gym'), aula: say('Aula', 'Assembly hall') };
     await a.addStyleTag({ content: '#fade { transition: none !important }' });
+    await a.evaluate(() => { game.videos.allowed = null; }); // shows the ▶ signs, but nothing is loaded from YouTube
     await a.evaluate((r) => game.travel(r), ALL[0]); await wait(700);
     await shoot(a, 'rooms', 13, async (seconds) => {
       const each = seconds / ALL.length;
@@ -171,7 +172,7 @@ export async function SCENES({ player, record, DE, only, length }) {
         await fly(a, each - (Date.now() - start) / 1000 - 0.04, views[room].map(([x, y, z, tx, ty, tz]) => [x + OX[room], y, z, tx + OX[room], ty, tz]), false);
       }
     });
-    await over(a, ''); await free(a); await wide(a, false);
+    await a.evaluate(() => { game.videos.allowed = false; }); await over(a, ''); await free(a); await wide(a, false);
   }
 
   if (wants('games')) {
