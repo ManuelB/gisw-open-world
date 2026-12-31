@@ -26,7 +26,7 @@ const mixed = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new T
 const CREAM = '#f5efe1', NAVY = '#24406b';
 
 /** What somebody with this look wears and in which colours */
-function outfit(number: number): { parts: string[]; paints: Record<string, Paint>; pictures: Record<string, Cell>; pattern: { u: number; du: number; v: number; dv: number } } {
+export function outfit(number: number): { parts: string[]; paints: Record<string, Paint>; pictures: Record<string, Cell>; pattern: { u: number; du: number; v: number; dv: number } } {
   const look = unpack(number), hair = HAIRS[look.hair]!, top = TOPS[look.top]!, low = LOWS[look.low]!, extra = EXTRAS[look.extra]!, skin = SKINS[look.skin]!, scarf = hair === 'scarf';
   const hairColor = (scarf ? SCARF_COLORS : HAIR_COLORS)[look.hairColor]!, topColor = TOP_COLORS[look.topColor]!, lowColor = LOW_COLORS[look.lowColor]!, light = look.topColor === TOP_COLORS.length - 1, [bag, pocket] = BAGS[look.bag]!;
   const parts = ['head', 'arms', 'brows', 'shoes', 'bag', `hair-${hair}`, `top-${top.model}`, `low-${low}`];
@@ -74,7 +74,7 @@ export function merge(list: Piece[], paints: Record<string, Paint>, pictures: Re
       const light = l!.getX(i), dark = 0.34 + 0.66 * light;
       c.copy(a).lerp(b, l!.getY(i));
       color.set([whole(Math.sqrt(c.r * Math.min(1, dark + 0.05 * (1 - light))), 255), whole(Math.sqrt(c.g * dark), 255), whole(Math.sqrt(c.b * dark), 255), whole(rough, 255)], o * 4);
-      const u = at ? at.u + t!.getX(i) * at.size : pattern.u + (striped ? t!.getX(i) * pattern.du : -1), v = at ? at.v + t!.getY(i) * at.size : striped ? pattern.v + t!.getY(i) * pattern.dv : 0;
+      const u = at ? at.u + t!.getX(i) * at.du : pattern.u + (striped ? t!.getX(i) * pattern.du : -1), v = at ? at.v + t!.getY(i) * at.dv : striped ? pattern.v + t!.getY(i) * pattern.dv : 0;
       uv.set(at || striped ? [whole(u, 65535), whole(v, 65535)] : BLANK, o * 2);
       joints.set([j!.getX(i), j!.getY(i), j!.getZ(i), j!.getW(i)], o * 4);
       weights.set([whole(w!.getX(i), 255), whole(w!.getY(i), 255), whole(w!.getZ(i), 255), whole(w!.getW(i), 255)], o * 4);
@@ -89,7 +89,7 @@ export function merge(list: Piece[], paints: Record<string, Paint>, pictures: Re
   return out;
 }
 /** A place in the picture where there is nothing: the first stripe pattern is plain */
-const BLANK = (() => { const { u, v } = patternAt('plain', false); return [Math.round(u * 65535), Math.round((v - 0.1) * 65535)]; })();
+const BLANK = (() => { const { u, v, dv } = patternAt('plain', false); return [Math.round(u * 65535), Math.round((v + dv / 2) * 65535)]; })();
 
 let shared: THREE.MeshStandardMaterial | null = null;
 /** One material for everybody. The colour of each point is in the geometry, the picture lies on top of it. */

@@ -42,7 +42,8 @@ function legs(p, from = 0.665, to = 0.55, blend = 0.018) {
   }
   return out;
 }
-const skirtW = (p) => { const down = ramp(p[1], 0.64, 0.44) * 0.88, l = ramp(p[0], -0.1, 0.1); return { hips: 1 - down, leg_l: down * l, leg_r: down * (1 - l) }; };
+/** The front lies on the thighs when they are lifted, the back hangs down. */
+const skirtW = (p) => { const down = ramp(p[1], 0.65, 0.5) * mix(0.36, 0.74, ramp(p[2], -0.1, 0.1)), l = ramp(p[0], -0.1, 0.1); return { hips: 1 - down, leg_l: down * l, leg_r: down * (1 - l) }; };
 const shoeW = (p) => { const s = side(p), t = ramp(p[2], 0.05, 0.095), a = ramp(p[1], 0.085, 0.125); return { [`shin${s}`]: a, [`foot${s}`]: (1 - a) * (1 - t), [`toe${s}`]: (1 - a) * t }; };
 const only = (bone) => () => ({ [bone]: 1 });
 const head = only('head');
@@ -66,16 +67,18 @@ const leg = melt(0.03, cone([0.075, 0.62, 0], [0.078, 0.36, 0.006], 0.062, 0.046
 // ---------------------------------------------------------------- Clothes
 const folds = (x, y, z) => 0.0022 * sin(26 * y + 9 * x + 14 * z + 2.2 * sin(17 * x - 6 * y)) * ramp(y, 0.98, 0.72);
 const above = (y) => half([0, y, 0], [0, 1, 0]), below = (y) => half([0, y, 0], [0, -1, 0]);
+/** Cloth does not follow the body below the belly, it hangs straight over the hips. */
+const hanging = melt(0.05, torso, egg([0, 0.635, 0], [0.142, 0.12, 0.108]));
 /** Shirt with sleeves of a given length. Hollow at the ends, so that it looks like cloth and not like clay. */
 function shirt({ sleeve, wide, loose = 0.013, hem = 0.612, flare = 0.006 }) {
-  const body = warp(grow(torso, loose), (x, y, z) => folds(x, y, z) - flare * ramp(y, 0.74, 0.62));
+  const body = warp(grow(hanging, loose), (x, y, z) => folds(x, y, z) - flare * ramp(y, 0.74, 0.62));
   const s = arm(melt(0.03, ...sleeve)), cloth = melt(0.035, body, twin(s));
-  const inside = either(grow(torso, loose - 0.012), twin(arm(wide)), cone([0, 1.0, -0.006], [0, 1.09, 0.004], 0.06, 0.071));
+  const inside = either(grow(hanging, loose - 0.012), twin(arm(wide)), cone([0, 1.0, -0.006], [0, 1.09, 0.004], 0.06, 0.071));
   return common(0.008, carve(0.006, cloth, common(0.004, inside, either(below(hem + 0.02), above(1.028), twin(arm(below(SHOULDER[1] - sleeveEnd(sleeve) + 0.022)))))), either(above(hem), twin(half([0.2, 0.7, 0], [1, 0, 0]))));
 }
 const sleeveEnd = (sleeve) => sleeve.end;
 const short = Object.assign([cone([0.142, 1.0, 0], [0.147, 0.893, 0], 0.05, 0.0575)], { end: 0.128 });
-const cut = (list, end) => Object.assign([common(0.006, melt(0.03, ...list), below(-1).constructor && ((x, y) => (SHOULDER[1] - end) - y))], { end });
+const cut = (list, end) => Object.assign([common(0.006, melt(0.03, ...list), above(SHOULDER[1] - end))], { end });
 const smoothShirt = (loose, sleeve) => melt(0.035, grow(torso, loose), twin(arm(melt(0.03, ...sleeve))));
 const tee = shirt({ sleeve: cut(short, 0.128), wide: cone([0.142, 0.93, 0], [0.147, 0.84, 0], 0.0455, 0.051) });
 const long = [cone([0.142, 1.0, 0], [0.143, 0.812, -0.002], 0.05, 0.044), cone([0.143, 0.812, -0.002], [0.142, 0.655, 0.01], 0.044, 0.037)];
@@ -83,9 +86,9 @@ const longTop = shirt({ sleeve: cut(long, 0.352), wide: cone([0.142, 0.72, 0.006
 const thick = [cone([0.142, 0.998, 0], [0.144, 0.812, -0.002], 0.056, 0.0515), cone([0.144, 0.812, -0.002], [0.142, 0.672, 0.008], 0.052, 0.045)];
 const puffy = (x, y, z) => 0.0028 * sin(38 * (abs(x) * 0.7 - y * 0.7) + 6 * z) * ramp(abs(x), 0.17, 0.22);
 const sweat = warp(shirt({ sleeve: cut(thick, 0.335), wide: cone([0.142, 0.72, 0.006], [0.142, 0.6, 0.012], 0.03, 0.036), loose: 0.021, hem: 0.636, flare: 0.004 }), puffy);
-const cuff = (r, y0, y1, k = 0.008) => twin(arm(melt(0.004, cone([0.142, y0, 0.0085], [0.142, y1, 0.0105], r, r - 0.002), warp(cone([0.142, y0, 0.0085], [0.142, y1, 0.0105], r, r - 0.002), () => k * 0))));
+const cuff = (r, y0, y1) => twin(arm(cone([0.142, y0, 0.0085], [0.142, y1, 0.0105], r, r - 0.002)));
 const ribs = (f, n, depth) => warp(f, (x, y, z) => depth * cos(n * atan2(z, x)));
-const waistband = ribs(common(0.006, carve(0.004, grow(torso, 0.0272), grow(torso, 0.008)), common(0.004, above(0.598), below(0.642))), 44, 0.0009);
+const waistband = ribs(common(0.006, carve(0.004, grow(hanging, 0.018), grow(hanging, 0.004)), common(0.004, above(0.598), below(0.642))), 44, 0.0009);
 /** Ribbed collar that lies on the edge of the opening, all around the neck or open in front (`gap` in radians) */
 const collar = (r, R, on, gap = 0) => { const n = 28, path = Array.from({ length: n + 1 }, (_, i) => { const a = gap / 2 + (i / n) * (2 * PI - gap + (gap ? 0 : 0.12)); return add(hit(on, [R * sin(a), 1.16, R * cos(a) - 0.004], [0, -1, 0]), [0, 1, 0], r * 0.25); }); return warp(lock(path, () => r, () => r, () => [0, 1, 0], n * 2), (x, y, z) => 0.0008 * cos(46 * atan2(z, x))); };
 const hood = carve(0.02, melt(0.03, egg([0, 1.045, -0.085], [0.115, 0.05, 0.075]), turned(ring([0, 1.045, -0.005], 0.085, 0.024), [0, 1.045, 0], 0.32)), melt(0.02, cone([0, 0.95, -0.01], [0, 1.2, -0.012], 0.066, 0.072), egg([0, 1.085, -0.085], [0.085, 0.04, 0.05])));
@@ -93,10 +96,10 @@ const pouch = common(0.006, grow(sweat, 0.006), melt(0.02, block([0, 0.715, 0.12
 const strings = twin(melt(0.004, lock([[0.03, 1.02, 0.088], [0.034, 0.98, 0.112], [0.034, 0.915, 0.118]], () => 0.0042, () => 0.0042, () => [0, 0, 1], 8), cone([0.034, 0.915, 0.118], [0.034, 0.9, 0.118], 0.0058, 0.0058)));
 // Open jacket with a shirt below
 const open = (x, y, z) => { const w = 0.034 + 0.028 * ramp(y, 0.72, 1.0); return z < 0 ? Math.hypot(max(0, abs(x) - w), z) : abs(x) - w; };
-const jacket = carve(0.006, warp(shirt({ sleeve: cut(thick, 0.335), wide: cone([0.142, 0.72, 0.006], [0.142, 0.6, 0.012], 0.03, 0.036), loose: 0.024, hem: 0.638, flare: 0.003 }), puffy), either(common(0.004, open, half([0, 0, 0.02], [0, 0, 1])), grow(torso, 0.0135)));
+const jacket = carve(0.006, warp(shirt({ sleeve: cut(thick, 0.335), wide: cone([0.142, 0.72, 0.006], [0.142, 0.6, 0.012], 0.03, 0.036), loose: 0.024, hem: 0.638, flare: 0.003 }), puffy), either(common(0.004, open, half([0, 0, 0.02], [0, 0, 1])), grow(hanging, 0.0135)));
 const jacketBand = carve(0.004, waistband, common(0.004, open, half([0, 0, 0.02], [0, 0, 1])));
 const jacketCollar = collar(0.0155, 0.077, smoothShirt(0.024, thick), 0.9);
-const buttons = either(...[0.67, 0.745, 0.82, 0.895].map((y) => { const p = onto(grow(torso, 0.0265), [0.05 + 0.022 * ramp(y, 0.72, 1), y, 0.12]); return egg(p, [0.0075, 0.0075, 0.005]); }));
+const buttons = either(...[0.67, 0.745, 0.82, 0.895].map((y) => { const p = onto(grow(hanging, 0.0265), [0.05 + 0.022 * ramp(y, 0.72, 1), y, 0.12]); return egg(p, [0.0075, 0.0075, 0.005]); }));
 
 const seat = egg([0, 0.668, 0], [0.12, 0.075, 0.1]);
 const crease = (x, y, z) => 0.0019 * sin(52 * y + 10 * z + 7 * x) * (ramp(y, 0.42, 0.36) * ramp(y, 0.26, 0.33) + 0.9 * ramp(y, 0.2, 0.12));
@@ -105,15 +108,14 @@ const tube = (f, y0, y1) => common(0.005, f, common(0.004, above(y0), below(y1))
 const jeans = common(0.006, warp(melt(0.035, seat, twin(legsOf(0.0715, 0.0565, 0.0535, 0.1))), crease), above(0.098));
 const turnup = twin(tube(carve(0.003, cone([0.0805, 0.18, -0.002], [0.081, 0.06, -0.004], 0.0575, 0.0605), cone([0.0805, 0.18, -0.002], [0.081, 0.06, -0.004], 0.05, 0.05)), 0.084, 0.122));
 const joggers = common(0.006, warp(melt(0.035, seat, twin(legsOf(0.0745, 0.0605, 0.05, 0.14))), (x, y, z) => crease(x, y, z) * 1.5), above(0.13));
-const jogCuff = twin(ribs(tube(cone([0.081, 0.18, -0.003], [0.081, 0.07, -0.005], 0.0475, 0.0445), 0.088, 0.14), 1, 0));
+const jogCuff = twin(tube(cone([0.081, 0.18, -0.003], [0.081, 0.07, -0.005], 0.0475, 0.0445), 0.088, 0.14));
 const shorts = carve(0.005, common(0.006, warp(melt(0.03, seat, twin(cone([0.074, 0.62, 0], [0.084, 0.39, 0.004], 0.0745, 0.079))), (x, y, z) => 0.002 * sin(30 * y + 25 * z + 9 * x) * ramp(y, 0.62, 0.45)), above(0.41)), twin(cone([0.079, 0.45, 0.004], [0.08, 0.3, 0.005], 0.064, 0.072)));
 const pleats = 18, skirt = (() => {
-  const wall = (x, y, z) => { const a = atan2(z, x * 0.86), t = (0.665 - y) / 0.23, R = 0.112 + 0.083 * max(0, t) + 0.0105 * ramp(t, 0.05, 0.7) * cos(pleats * a + 0.9 * sin(pleats * a)); return (hypot(x * 0.93, z * 1.02) - R) * 0.72; };
+  const wall = (x, y, z) => { const a = atan2(z, x * 0.86), t = (0.632 - y) / 0.197, R = 0.1175 + 0.08 * max(0, t) + 0.0105 * ramp(t, 0.12, 0.75) * cos(pleats * a + 0.9 * sin(pleats * a)); return (hypot(x * 0.93, z * 1.02) - R) * 0.72; };
   return common(0.004, common(0.004, (x, y, z) => abs(wall(x, y, z)) - 0.0055, above(0.435)), below(0.69));
 })();
-const skirtBand = common(0.005, carve(0.004, grow(egg([0, 0.675, 0], [0.12, 0.2, 0.108]), 0.003), egg([0, 0.675, 0], [0.108, 0.2, 0.096])), common(0.003, above(0.655), below(0.695)));
 const tights = melt(0.03, egg([0, 0.655, 0], [0.108, 0.06, 0.09]), twin(grow(leg, 0.002)));
-const sock = twin(ribs(tube(grow(leg, 0.0045), 0.05, 0.168), 1, 0)), sockTop = twin(tube(grow(leg, 0.0065), 0.148, 0.172));
+const sock = twin(tube(grow(leg, 0.0045), 0.05, 0.168)), sockTop = twin(tube(grow(leg, 0.0065), 0.148, 0.172));
 
 // Trainers: a white sole, the shoe, a toe cap and laces
 const last = (x, z) => { const t = (z + 0.055) / 0.19, c = 0.083 + 0.006 * ramp(t, 0.4, 0.8), w = 0.034 + 0.01 * ramp(t, 0.15, 0.62), a = [0.0815, -0.022], b = [c, 0.092]; const px = x - a[0], pz = z - a[1], bx = b[0] - a[0], bz = b[1] - a[1], h = Math.min(1, max(0, (px * bx + pz * bz) / (bx * bx + bz * bz))); return hypot(px - bx * h, pz - bz * h) - w; };
@@ -225,30 +227,30 @@ export const AROUND = { body: either(skinHead, grow(torso, 0.012)), low: either(
 
 export const PARTS = [
   part('head', 'skin', carve(0.01, skinHead, below(1.0)), HEADBOX, 1400, trunk, { cell: 0.004, tint: blush, around: AROUND.body }),
-  part('arms', 'skin', arm(bare), [[0.09, 0.5, -0.07], [0.55, 1.07, 0.1]], 420, armOnly, { cell: 0.0035, both: true, tint: handTint, reach: 0.04 }),
+  part('arms', 'skin', arm(common(0.01, bare, below(0.94))), [[0.09, 0.5, -0.07], [0.55, 1.07, 0.1]], 420, armOnly, { cell: 0.0035, both: true, tint: handTint, reach: 0.04 }),
   part('legs', 'skin', leg, [[0, 0.03, -0.09], [0.16, 0.7, 0.09]], 170, legs, { both: true }),
   part('brows', 'brow', brows, [[-0.13, 1.28, 0.08], [0.13, 1.37, 0.2]], 90, only('brow'), { cell: 0.0022, lod: false }),
   ...Object.entries(HAIR).flatMap(([name, h]) => [
-    part(`hair-${name}`, 'hair', h.hair, HAIRBOX, { short: 2300, curls: 2900, locs: 2900, tousled: 2300, braids: 2300, afro: 1700, puffs: 1900, buzz: 500, scarf: 1500 }[name] ?? 2000, hairW(h), { cell: 0.0045, tint: strand(name === 'scarf' ? 0 : 13), around: either(h.hair, skinHead), reach: 0.06, error: 0.05, keep: 0.12 }),
+    part(`hair-${name}`, 'hair', h.hair, HAIRBOX, { short: 2300, curls: 2600, locs: 2450, tousled: 2300, braids: 2300, afro: 1700, puffs: 1900, buzz: 500, scarf: 1500 }[name] ?? 2000, hairW(h), { cell: 0.0045, tint: strand(name === 'scarf' ? 0 : 13), around: either(h.hair, skinHead), reach: 0.06, error: 0.05, keep: 0.12 }),
     ...(h.tie ? [part(`hair-${name}`, 'tie', h.tie, HAIRBOX, 200, hairW(h), { cell: 0.0035 })] : [])]),
 
   part('top-tee', 'top', tee, TOPBOX, 1000, top, { stripes: true }), part('top-tee', 'trim', collar(0.0095, 0.0695, smoothShirt(0.013, short)), TOPBOX, 160, top, { cell: 0.004, keep: 0.1 }),
   part('top-long', 'top', longTop, TOPBOX, 1200, top, { stripes: true }), part('top-long', 'trim', collar(0.0105, 0.0695, smoothShirt(0.013, long)), TOPBOX, 160, top, { cell: 0.004, keep: 0.1 }),
-  part('top-hoodie', 'top', melt(0.012, sweat, hood), TOPBOX, 1500, top, { stripes: true }), part('top-hoodie', 'top', pouch, TOPBOX, 160, top), part('top-hoodie', 'trim', either(cuff(0.039, 0.672, 0.648), waistband), TOPBOX, 480, top, { cell: 0.004, keep: 0.1 }), part('top-hoodie', 'white', strings, [[-0.06, 0.87, 0.05], [0.06, 1.05, 0.15]], 80, top, { cell: 0.003, lod: false }),
-  part('top-jacket', 'top', jacket, TOPBOX, 1300, top, { stripes: true }), part('top-jacket', 'trim', either(cuff(0.039, 0.672, 0.648), jacketBand, jacketCollar), TOPBOX, 560, top, { cell: 0.004, keep: 0.1 }), part('top-jacket', 'white', either(common(0.004, grow(torso, 0.0145), common(0.002, above(0.63), common(0.002, below(1.07), common(0.002, (x) => abs(x) - 0.085, half([0, 0, 0.03], [0, 0, 1]))))), collar(0.0075, 0.0655, smoothShirt(0.0145, long))), TOPBOX, 300, top, { cell: 0.004 }), part('top-jacket', 'white', buttons, TOPBOX, 64, top, { cell: 0.0025, lod: false }),
+  part('top-hoodie', 'top', melt(0.012, sweat, hood), TOPBOX, 1500, top, { stripes: true }), part('top-hoodie', 'top', pouch, TOPBOX, 160, top), part('top-hoodie', 'trim', either(cuff(0.0405, 0.676, 0.646), waistband), TOPBOX, 380, top, { cell: 0.004, keep: 0.08, error: 0.04 }), part('top-hoodie', 'white', strings, [[-0.06, 0.87, 0.05], [0.06, 1.05, 0.15]], 80, top, { cell: 0.003, lod: false, keep: 0.1, error: 0.05 }),
+  part('top-jacket', 'top', jacket, TOPBOX, 1300, top, { stripes: true }), part('top-jacket', 'trim', either(cuff(0.0405, 0.676, 0.646), jacketBand, jacketCollar), TOPBOX, 560, top, { cell: 0.004, keep: 0.1 }), part('top-jacket', 'white', either(common(0.004, grow(hanging, 0.0145), common(0.002, above(0.63), common(0.002, below(1.07), common(0.002, (x) => abs(x) - 0.085, half([0, 0, 0.03], [0, 0, 1]))))), collar(0.0075, 0.0655, smoothShirt(0.0145, long))), TOPBOX, 300, top, { cell: 0.004 }), part('top-jacket', 'white', buttons, TOPBOX, 64, top, { cell: 0.0025, lod: false }),
 
   part('low-jeans', 'low', jeans, LEGBOX, 700, legs), part('low-jeans', 'low2', turnup, LEGBOX, 160, legs, { cell: 0.004, keep: 0.1 }),
   part('low-joggers', 'low', joggers, LEGBOX, 700, legs), part('low-joggers', 'low2', jogCuff, LEGBOX, 160, legs, { cell: 0.004 }),
   part('low-shorts', 'low', shorts, LEGBOX, 600, legs),
-  part('low-skirt', 'low', skirt, LEGBOX, 900, skirtW, { cell: 0.0045, keep: 0.1, error: 0.05 }), part('low-skirt', 'low2', skirtBand, LEGBOX, 140, skirtW, { keep: 0.05, error: 0.05 }), part('low-skirt', 'tights', tights, LEGBOX, 480, legs),
+  part('low-skirt', 'low', skirt, LEGBOX, 900, skirtW, { cell: 0.0045, keep: 0.1, error: 0.05 }), part('low-skirt', 'tights', tights, LEGBOX, 480, legs),
   part('socks', 'white', either(sock, sockTop), LEGBOX, 200, legs, { cell: 0.004 }),
-  part('shoes', 'sole', soleShape, [[0.02, -0.01, -0.09], [0.15, 0.06, 0.16]], 130, shoeW, { cell: 0.0035, both: true, keep: 0.2 }), part('shoes', 'shoe', either(shoeBody, tongue), [[0.02, 0, -0.09], [0.15, 0.14, 0.16]], 280, shoeW, { cell: 0.0035, both: true, keep: 0.2 }), part('shoes', 'sole', either(toecap, laces), [[0.02, 0.01, -0.09], [0.15, 0.14, 0.16]], 150, shoeW, { cell: 0.0025, both: true, lod: false, keep: 0.1 }),
+  part('shoes', 'sole', soleShape, [[0.02, -0.01, -0.09], [0.15, 0.06, 0.16]], 130, shoeW, { cell: 0.0035, both: true, keep: 0.2 }), part('shoes', 'shoe', either(shoeBody, tongue), [[0.02, 0, -0.09], [0.15, 0.14, 0.16]], 280, shoeW, { cell: 0.0035, both: true, keep: 0.2 }), part('shoes', 'sole', either(toecap, laces), [[0.02, 0.01, -0.09], [0.15, 0.14, 0.16]], 110, shoeW, { cell: 0.0025, both: true, lod: false, keep: 0.08, error: 0.04 }),
 
   part('bag', 'bag', either(bag, sidePockets), BAGBOX, 560, only('chest'), { around: either(bag, pocket, grow(torso, 0.012)) }), part('bag', 'bag2', either(pocket, handle), BAGBOX, 260, only('chest'), { cell: 0.004, keep: 0.2, around: either(bag, pocket) }),
-  part('bag', 'bag2', strap, BAGBOX, 340, top, { cell: 0.004, keep: 0.2 }), part('bag', 'shine', either(zipper, reflector), BAGBOX, 80, only('chest'), { cell: 0.0025, keep: 0.05, lod: false }), part('bag', 'charm', charm, BAGBOX, 80, only('chest'), { cell: 0.0022, keep: 0.05, lod: false }),
+  part('bag', 'bag2', strap, BAGBOX, 280, top, { cell: 0.004, keep: 0.2 }), part('bag', 'shine', either(zipper, reflector), BAGBOX, 80, only('chest'), { cell: 0.0025, keep: 0.05, lod: false }), part('bag', 'charm', charm, BAGBOX, 80, only('chest'), { cell: 0.0022, keep: 0.05, lod: false }),
 
-  part('glasses-round', 'frame', either(twin(roundLens), temples, bridge), [[-0.2, 1.19, -0.05], [0.2, 1.33, 0.21]], 420, head, { cell: 0.003, lod: 0.5 }),
-  part('glasses-square', 'frame', either(twin(squareLens), temples, bridge), [[-0.2, 1.19, -0.05], [0.2, 1.33, 0.21]], 420, head, { cell: 0.003, lod: 0.5 }),
+  part('glasses-round', 'frame', either(twin(roundLens), temples, bridge), [[-0.2, 1.19, -0.05], [0.2, 1.33, 0.21]], 340, head, { cell: 0.003, lod: 0.5, keep: 0.15, error: 0.04 }),
+  part('glasses-square', 'frame', either(twin(squareLens), temples, bridge), [[-0.2, 1.19, -0.05], [0.2, 1.33, 0.21]], 340, head, { cell: 0.003, lod: 0.5, keep: 0.15, error: 0.04 }),
 
   ...[['eyes', 'eye', 0.0011], ['blink', 'blink', 0.0024], ['glad', 'glad', 0.0024]].map(([name, slot, lift]) => ({ name: 'head', slot, tint: blush, around: AROUND.body, sheets: mirrorUv([onFace(eyeAt, eyeOut, 0.094, 0.104, lift, 6, 6)]), weights: only(name) })),
   ...[['smile', 0.0012], ['laugh', 0.0014]].map(([name, lift]) => ({ name: 'head', slot: name, tint: blush, around: AROUND.body, sheets: [onFace([0, 1.166, 0.15], [0, -0.12, 1], 0.11, 0.082, lift, 8, 5)], weights: only(name) })),
