@@ -6,7 +6,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { startRelay } from './relay.mjs';
 
-const OUT = process.argv[2] ?? 'e2e/output', ONLY = process.argv[3]?.split(','), PORT = 5190, RELAY = 7460;
+const OUT = process.argv[2] ?? 'e2e/output', ONLY = process.argv[3]?.split(','), PORT = Number(process.env.PORT ?? 5190), RELAY = PORT + 2270;
 mkdirSync(OUT, { recursive: true });
 const relay = startRelay(RELAY);
 const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}` }, stdio: 'pipe' });
