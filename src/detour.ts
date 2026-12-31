@@ -9,7 +9,7 @@ import type { Profile } from './protocol';
 export type Action = 'pos' | 'wave' | 'game' | 'call' | 'quest';
 const ACTIONS: readonly string[] = ['pos', 'wave', 'game', 'call', 'quest'] satisfies Action[];
 type Part = [action: string, data: unknown, to: string[] | 0];
-/** Sender, running number, profile, goodbye, positions with the time since the first one, messages */
+/** Sender, running number, profile, goodbye, positions with the time to wait before showing them, messages */
 interface Packet { f: string; n: number; hi?: Profile; bye?: 1; p?: [number, unknown][]; m?: Part[] }
 interface Peer { key: string; since: number; seen: number; n: number; on: boolean; profile: unknown; at: unknown }
 type Socket = Pick<WebSocket, 'readyState' | 'send' | 'addEventListener'>;
@@ -27,7 +27,7 @@ export interface Host {
 export const KIND = 24712;
 /** Time for a direct connection before the detour begins, and silence after which somebody has gone */
 const GRACE_MS = 5000, SILENCE_MS = 40_000;
-const HELLO_MS = 25_000, STILL_MS = 12_000, GAP_MS = 350, STEP_MS = 180, PAUSE_MS = 20_000;
+const HELLO_MS = 25_000, STILL_MS = 12_000, GAP_MS = 350, STEP_MS = 180, DELAY_MS = 1000, PAUSE_MS = 20_000;
 const MAX_PEERS = 60, MAX_LENGTH = 12_000, MAX_PARTS = 24, MAX_STEPS = 6, PACKETS_PER_SECOND = 6;
 
 const text = new TextEncoder();
@@ -109,7 +109,7 @@ export class Detour {
     const now = performance.now(), hello = now - this.helloAt > (this.greet ? 3000 : HELLO_MS), needed = this.needed;
     const packet: Packet = { f: this.host.self, n: 0 };
     if (hello) { packet.hi = this.host.profile(); this.helloAt = now; this.greet = false; }
-    if (needed && this.steps.length) packet.p = this.steps.map(([at, data]) => [Math.round(at - this.steps[0]![0]), data]);
+    if (needed && this.steps.length) packet.p = this.steps.map(([at, data]) => [Math.round(Math.max(0, DELAY_MS - (now - at))), data]); // all of them equally late, so that nobody overshoots
     else if (this.place && (hello || (needed && now - this.placeAt > STILL_MS))) packet.p = [[0, this.place]];
     if (this.parts.length) packet.m = this.parts;
     if (!packet.hi && !packet.p && !packet.m) return;

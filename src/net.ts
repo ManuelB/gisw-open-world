@@ -2,7 +2,9 @@ import { getRelaySockets, joinRoom, scale } from 'trystero';
 import type { DataPayload, MessageAction, Room } from '@trystero-p2p/core/types';
 import { SIGNALING, TURN } from '../relays.mjs';
 import type { Action, Detour } from './detour';
+import { Interest, type Receiver } from './interest';
 import { readCall, readGame, readPosition, readProfile, readWitness, type CallMessage, type GameMessage, type Position, type Profile, type WitnessMessage } from './protocol';
+import { asText, encodePosition, VERSION } from './wire';
 
 const TEST_RELAYS = import.meta.env.VITE_RELAYS as string | undefined;
 const APP = 'manuelb.github.io/gisw-open-world/1';
@@ -15,12 +17,13 @@ const DIRECT = 8;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 10;
 /** Messages per second we accept from one player */
 const RATE = 60;
+/** Bits per second for the small picture of a video chat. Without a limit the browser takes several times as much, up to five times over in a group. */
+const VIDEO = 250_000;
 
 export interface Handlers {
   profile(user: string, profile: Profile): void;
   position(user: string, position: Position): void;
   left(user: string): void;
-  joined(user: string): void;
   wave(user: string): void;
   game(user: string, message: GameMessage): void;
   call(user: string, message: CallMessage): void;
@@ -60,6 +63,13 @@ export class Net {
   private detour: Detour | null = null;
   /** Chosen by the player. Nothing from them gets through any more. */
   readonly blocked = new Set<string>();
+  /** What we know about each of them, to decide how often they hear from us. The detour counts as one more receiver. */
+  private readonly known = new Map<string, Receiver>();
+  private readonly interest = new Interest();
+  private readonly round = new Interest();
+  private readonly busy = new Set<string>();
+  private here: Position | null = null;
+  private movedAt = 0; private routesAt = 0;
   private room!: Room;
   private actions!: Record<Action, MessageAction>;
   private readonly inbox = new Map<Action, (user: string, data: unknown) => void>();
@@ -92,25 +102,25 @@ export class Net {
       this.actions[action].onMessage((data, { userId }) => pass(userId, data));
     };
     this.actions = { pos: room.makeAction('pos'), wave: room.makeAction('wave'), game: room.makeAction('game'), call: room.makeAction('call'), quest: room.makeAction('quest') };
-    listen('pos', readPosition, on.position);
+    listen('pos', readPosition, (user, at) => { this.knows(user).at = at; on.position(user, at); });
     listen('wave', () => true, on.wave);
     listen('game', readGame, on.game);
     listen('call', readCall, on.call);
     listen('quest', readWitness, on.witness);
-    const profile = (this.me = await me(this.self));
+    const profile = (this.me = { ...(await me(this.self)), wire: VERSION }), met = (user: string, other: Profile) => { this.knows(user).old = (other.wire ?? 0) < VERSION; this.interest.forget(user); on.profile(user, other); };
     const state = room.makeUserState<Profile>('me', profile as never);
     this.profile = state as unknown as typeof this.profile;
-    state.onChange((value, { userId, self }) => { const other = self ? null : readProfile(value); if (other && !this.blocked.has(userId)) on.profile(userId, other); }, { replay: true });
+    state.onChange((value, { userId, self }) => { const other = self ? null : readProfile(value); if (other && !this.blocked.has(userId)) met(userId, other); }, { replay: true });
     await this.profile.set(profile);
-    room.onUserJoin(({ userId }) => { const met = this.users.has(userId); this.linked.add(userId); this.users.add(userId); on.joined(userId); if (met) on.direct(userId); }, { replay: true });
-    room.onUserLeave(({ userId }) => { this.linked.delete(userId); this.detour?.lost(userId); this.users.delete(userId); this.budget.delete(userId); on.left(userId); });
+    room.onUserJoin(({ userId }) => { const known = this.users.has(userId); this.linked.add(userId); this.users.add(userId); this.interest.forget(userId); this.routesAt = 0; if (known) on.direct(userId); }, { replay: true });
+    room.onUserLeave(({ userId }) => { this.linked.delete(userId); this.detour?.lost(userId); this.users.delete(userId); this.budget.delete(userId); this.known.delete(userId); this.interest.forget(userId); on.left(userId); });
     room.onPeerStream((stream, { userId }) => { if (!this.blocked.has(userId)) on.stream(userId, stream); });
     room.onError((error) => console.info('Network:', error.code));
     this.detour = await Detour.open({
       self: this.self, direct: (user) => this.linked.has(user), profile: () => this.me,
       sockets: () => Object.values(getRelaySockets()).filter((socket) => !!socket),
-      came: (user, value) => { const other = readProfile(value); if (!other || this.blocked.has(user)) return; const met = this.users.has(user); this.users.add(user); on.profile(user, other); if (!met) on.joined(user); },
-      left: (user) => { this.users.delete(user); this.budget.delete(user); on.left(user); },
+      came: (user, value) => { const other = readProfile(value); if (!other || this.blocked.has(user)) return; this.users.add(user); met(user, other); },
+      left: (user) => { this.users.delete(user); this.budget.delete(user); this.known.delete(user); on.left(user); },
       receive: (action, user, data) => { if (this.users.has(user)) this.inbox.get(action)?.(user, data); },
     }, `${APP}/${name}/${code}`, clock);
   }
@@ -128,15 +138,53 @@ export class Net {
     if (direct ? direct.length : this.linked.size) this.actions[action].send(data, direct ? { target: direct } : {}).catch(() => { /* they have just left */ });
     if (round?.length !== 0) this.detour?.send(action, data, round);
   }
-  position(p: Position): void { this.send('pos', [p.zone, round(p.x), round(p.z), round(p.yaw), p.anim, round(p.phase)]); }
+  private knows(user: string): Receiver {
+    let receiver = this.known.get(user);
+    if (!receiver) this.known.set(user, (receiver = { at: null, hops: 1, old: true }));
+    return receiver;
+  }
+  /** Where somebody was when we last heard from them */
+  place(user: string): Position | null { return this.known.get(user)?.at ?? null; }
+  /** To be called all the time. Who really hears about it is up to interest.ts. `last`: there will be nothing more for a while. */
+  position(p: Position, last = false): void {
+    if (last) { this.movedAt = 0; this.interest.forget(); this.round.forget(); }
+    const now = performance.now(), linked = new Map<string, Receiver>(), round: Receiver = { at: null, hops: 1, old: false, repeats: true };
+    this.here = p;
+    if (!this.actions || now - this.movedAt < 45) return;
+    this.movedAt = now;
+    if (now - this.routesAt > 2000) { this.routesAt = now; for (const { userId, hops } of Object.values(this.room.getPeers())) { const receiver = this.known.get(userId); if (receiver) receiver.hops = hops; } }
+    for (const user of this.users) {
+      const receiver = this.knows(user);
+      if (!this.linked.has(user)) { round.old ||= receiver.old; if (!round.at || away(p, receiver.at) < away(p, round.at)) round.at = receiver.at; }
+      else if (!this.busy.has(user)) linked.set(user, receiver); // What cannot be sent now will be outdated later.
+    }
+    const list = [p.zone, hundredths(p.x), hundredths(p.z), hundredths(p.yaw), p.anim, hundredths(p.phase)], bytes = encodePosition(p, now);
+    for (const user of this.interest.due(p, now, linked)) {
+      this.busy.add(user);
+      this.actions.pos.send(linked.get(user)!.old ? list : bytes, { target: user }).catch(() => { /* they have just left */ }).finally(() => this.busy.delete(user));
+    }
+    if (this.round.due(p, now, new Map([['', round]])).length) this.detour?.send('pos', round.old ? list : asText(bytes));
+  }
   wave(user: string): void { this.send('wave', 1, user); }
-  game(message: GameMessage, target?: string | string[]): void { this.send('game', { ...message }, target); }
+  private neighbours(): string[] { return [...this.users].filter((user) => (this.place(user)?.zone ?? this.here?.zone) === this.here?.zone); }
+  /** Without a target it concerns everybody in the same place. */
+  game(message: GameMessage, target: string | string[] = this.neighbours()): void { this.send('game', { ...message }, target); }
   call(message: CallMessage, target: string | string[]): void { this.send('call', { ...message }, target); }
   witness(message: WitnessMessage, target: string): void { this.send('quest', { ...message }, target); }
   /** Tells everyone about a new name or more stars */
-  async introduce(me: Profile): Promise<void> { this.me = me; this.detour?.introduce(); await this.profile?.set(me); }
-  addStream(stream: MediaStream, target: string): void { this.room.addStream(stream, { target }).catch((error) => console.info('Stream:', error)); }
+  async introduce(me: Profile): Promise<void> { this.me = { ...me, wire: VERSION }; this.detour?.introduce(); await this.profile?.set(this.me); }
+  addStream(stream: MediaStream, target: string): void { this.room.addStream(stream, { target }).then(() => this.limit(target)).catch((error) => console.info('Stream:', error)); }
+  /** The picture is shown as small as a stamp, and a TURN server or a phone may have to pay for every byte. */
+  private limit(user: string): void {
+    for (const { userId, connection } of Object.values(this.room.getPeers())) if (userId === user) for (const sender of connection?.getSenders() ?? []) {
+      if (sender.track?.kind !== 'video') continue;
+      const wish = sender.getParameters();
+      for (const encoding of wish.encodings ?? []) encoding.maxBitrate = VIDEO;
+      sender.setParameters(wish).catch((error) => console.info('Video:', error));
+    }
+  }
   removeStream(stream: MediaStream, target?: string): void { this.room.removeStream(stream, target ? { target } : {}); }
   leave(): Promise<void> { this.detour?.close(); return this.room?.leave() ?? Promise.resolve(); }
 }
-const round = (v: number) => Math.round(v * 100) / 100;
+const hundredths = (v: number) => Math.round(v * 100) / 100;
+const away = (p: Position, at: Position | null) => (at?.zone === p.zone ? Math.hypot(at.x - p.x, at.z - p.z) : Infinity);
