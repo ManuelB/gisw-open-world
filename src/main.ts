@@ -88,7 +88,7 @@ async function setup(): Promise<void> {
   const campus = (await loadZone('campus')).zone;
   campus.group.add(greif.group);
   campus.spots.push({ x: greif.at.x, z: greif.at.z, r: 2.6, talk: true });
-  await enter(campus, campus.spawn);
+  await enter(campus, scatter(campus, campus.spawn, 1.6));
 }
 
 interface Ready { zone: Zone; env: THREE.Texture | null }
@@ -128,6 +128,11 @@ function shadowOf({ from, to }: NonNullable<Zone['light']['hall']>, sunFrom: rea
   sun.position.copy(sun.target.position).add(new THREE.Vector3(...sunFrom));
   const seen = new THREE.Box3(low, high).applyMatrix4(new THREE.Matrix4().lookAt(sun.position, sun.target.position, sun.up).setPosition(sun.position).invert());
   return { left: seen.min.x, right: seen.max.x, bottom: seen.min.y, top: seen.max.y, near: Math.max(0.5, -seen.max.z - 1), far: -seen.min.z + 1 };
+}
+/** Nobody arrives in the middle of somebody else. */
+function scatter(place: Zone, at: Zone['spawn'], reach: number): Zone['spawn'] {
+  const a = Math.random() * 2 * Math.PI, r = Math.sqrt(Math.random()) * reach, [x, z] = collide(place, at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, 0.35);
+  return { x, z, yaw: at.yaw };
 }
 async function enter(next: Zone, at: { x: number; z: number; yaw: number }): Promise<void> {
   if (zone) zone.group.visible = false;
@@ -170,7 +175,7 @@ async function travel(to: ZoneId): Promise<void> {
       const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !next.walls.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
       at = { x: door.x, z: door.z, yaw };
     }
-    await enter(next, at);
+    await enter(next, scatter(next, at, 0.7));
     // Uploads the new textures while the screen is still dark
     placeCamera();
     renderer.render(scene, camera);
