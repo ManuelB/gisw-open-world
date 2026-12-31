@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Point = [x: number, z: number];
-export type ZoneId = 'campus' | 'kiga' | 'grund' | 'ober' | 'gym';
-export const ZONES: ZoneId[] = ['campus', 'kiga', 'grund', 'ober', 'gym'];
+export type ZoneId = 'campus' | 'kiga' | 'grund' | 'ober' | 'gym' | 'aula';
+export const ZONES: ZoneId[] = ['campus', 'kiga', 'grund', 'ober', 'gym', 'aula'];
 export interface Box { x0: number; x1: number; z0: number; z1: number }
 export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string; talk?: true }
 /** Something hidden that rewards curiosity. See `Builder.feather`. */

@@ -27,7 +27,8 @@ const points = (facts: readonly Fact[], fits: (level: Level, subject: Subject | 
 const teams = (facts: readonly Fact[]) => facts.filter((f) => f.t === 'team');
 const ticks = (quest: string) => (facts: readonly Fact[]) => facts.filter((f) => f.t === 'tick' && f.quest === quest).length;
 const people = (facts: readonly Fact[], kind: Fact['t']) => new Set(facts.flatMap((f) => (f.t === kind && 'witnesses' in f ? f.witnesses.map((w) => w.by) : []))).size;
-export const FEATHERS = 20;
+/** Three in each of the five rooms, eight outside */
+export const FEATHERS = 23;
 
 const GAMIFICATION = say('Spielerische Elemente helfen beim Lernen im Schnitt etwas. Die Wirkung ist klein bis mittel.', 'Game elements help learning somewhat on average. The effect is small to moderate.'), GAMIFICATION_LINK = 'https://d-nb.info/1309619018/34';
 const CURIOUS = say('Menschen erkunden mehr, wenn es hohe Orte, versteckte Ecken und seltsame Dinge gibt.', 'People explore more when there are high places, hidden corners and odd things.'), CURIOUS_LINK = 'https://doi.org/10.1145/3474698';
@@ -37,7 +38,7 @@ const SERVICE = say('Helfen lehrt vor allem dann etwas, wenn man danach darüber
 
 export const QUESTS: Quest[] = [
   // 1: arriving
-  { id: 'tour', track: 'story', chapter: 1, icon: '🧭', goal: 4, title: say('Der große Rundgang', 'The grand tour'), text: say('Besuche alle vier Räume: Kindergarten, Grundschule, Oberschule und Turnhalle.', 'Visit all four places: kindergarten, elementary school, upper school and gym.'),
+  { id: 'tour', track: 'story', chapter: 1, icon: '🧭', goal: 5, title: say('Der große Rundgang', 'The grand tour'), text: say('Besuche alle fünf Orte: Kindergarten, Grundschule, Oberschule, Turnhalle und Aula.', 'Visit all five places: kindergarten, elementary school, upper school, gym and assembly hall.'),
     count: (f) => f.filter((x) => x.t === 'visit' && x.zone !== 'campus').length, why: CURIOUS, source: CURIOUS_LINK },
   { id: 'warm-up', track: 'story', chapter: 1, icon: '🎯', goal: 100, title: say('Warm werden', 'Warming up'), text: say('Hol 100 Punkte in Mini-Games deiner Wahl.', 'Score 100 points in mini games of your choice.'),
     count: (f) => points(f, () => true), why: GAMIFICATION, source: GAMIFICATION_LINK },
@@ -59,7 +60,7 @@ export const QUESTS: Quest[] = [
   { id: 'gym-team', track: 'story', chapter: 3, icon: '🏐', goal: 1, together: 3, title: say('Zu dritt in Bewegung', 'Three on the move'), text: say('Schafft zu dritt ein Teamziel in der Turnhalle.', 'Three of you reach a team goal in the gym.'),
     count: (f) => teams(f).filter((x) => stationById.get(x.station)?.exercise && x.witnesses.length >= 2).length, why: TOGETHER, source: GAMIFICATION_LINK },
   // 4: masters
-  { id: 'feathers-20', track: 'story', chapter: 4, icon: '✨', goal: FEATHERS, title: say('Alle Federn', 'Every feather'), text: say('Finde alle 20 goldenen Federn. In jedem Raum sind drei, draußen acht.', 'Find all 20 golden feathers. There are three in every room and eight outside.'), count: (f) => f.filter((x) => x.t === 'find').length, why: CURIOUS, source: CURIOUS_LINK },
+  { id: 'feathers-all', track: 'story', chapter: 4, icon: '✨', goal: FEATHERS, title: say('Alle Federn', 'Every feather'), text: say(`Finde alle ${FEATHERS} goldenen Federn. In jedem Raum sind drei, draußen acht.`, `Find all ${FEATHERS} golden feathers. There are three in every room and eight outside.`), count: (f) => f.filter((x) => x.t === 'find').length, why: CURIOUS, source: CURIOUS_LINK },
   { id: 'one-round', track: 'story', chapter: 4, icon: '🚀', goal: 250, title: say('Raketenrunde', 'Rocket round'), text: say('Hol 250 Punkte in einer einzigen Quizrunde.', 'Score 250 points in a single quiz round.'),
     count: (f) => Math.max(0, ...f.map((x) => (x.t === 'game' && stationById.get(x.station)?.subject ? x.points : 0))), why: GAMIFICATION, source: GAMIFICATION_LINK },
   { id: 'nobody-alone', track: 'story', chapter: 4, icon: '💛', goal: 3, together: 2, title: say('Niemand bleibt allein', 'Nobody is left out'), text: say('Schaff Teamziele mit drei verschiedenen Leuten. Lade auch jemanden ein, der gerade allein ist.', 'Reach team goals with three different people. Invite somebody who is on their own, too.'),

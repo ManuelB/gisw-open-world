@@ -6,6 +6,8 @@ import { Log, MINUTE, statement, WITNESS_MINUTES, type Fact, type Shared, type S
 
 interface Sender { readonly self: string; witness(message: WitnessMessage, target: string): void }
 const PROOF = (user: string, stars: number) => `gisw-open-world/profile/1|${user}|${stars}`;
+/** Facts that are worthless if somebody can simply change the clock of their device. They need the time from the web server. */
+const TIMED = new Set<Fact['t']>(['tick', 'begin', 'timer', 'place', 'bus']);
 /** How long we wait for everybody's confirmation before we count those we have */
 const COLLECT_MS = 6000, WAVE_MS = 30_000;
 
@@ -48,7 +50,9 @@ export class Quests {
   /** Returns null when it counts, otherwise the reason. */
   async record(fact: Fact): Promise<string | null> {
     if (!this.log) return 'not ready';
-    const before = this.state.done, { at, net } = await now(), reason = await this.log.add(fact, at, net);
+    const before = this.state.done, { at, net } = await now();
+    if (!net && TIMED.has(fact.t)) return 'no clock';
+    const reason = await this.log.add(fact, at, net);
     if (reason) return reason;
     this.state = state(this.log.entries);
     this.onChange();

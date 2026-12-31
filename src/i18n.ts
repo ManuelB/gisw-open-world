@@ -28,7 +28,7 @@ const TEXTS = {
   user: ['Nutzer', 'User'],
   you: ['du', 'you'],
   zone_campus: ['Campus', 'Campus'], zone_kiga: ['Kindergarten', 'Kindergarten'], zone_grund: ['Grundschule', 'Elementary school'],
-  zone_ober: ['Oberschule', 'Upper school'], zone_gym: ['Turnhalle', 'Gym'],
+  zone_ober: ['Oberschule', 'Upper school'], zone_gym: ['Turnhalle', 'Gym'], zone_aula: ['Aula', 'Assembly hall'],
   enter: ['{0} betreten', 'Enter {0}'], leave: ['Nach draußen', 'Go outside'],
   playGame: ['{0} spielen', 'Play {0}'],
   online: ['{0} online', '{0} online'], connecting: ['Verbinde …', 'Connecting …'], alone: ['Noch niemand hier', 'Nobody here yet'],

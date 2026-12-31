@@ -21,6 +21,7 @@ const INTRO: Record<Track, string> = {
   out: say('Nimm immer eine erwachsene Person mit. Schau unterwegs auf den Weg, nicht auf das Handy. Dein Standort bleibt auf deinem Gerät.', 'Always take an adult with you. Watch your way, not your phone. Your location stays on your device.'),
 };
 const PRAISE = [say('Stark!', 'Great!'), say('Weiter so!', 'Keep it up!'), say('Das zählt!', 'That counts!'), say('Prima gemacht!', 'Well done!')];
+const OFFLINE = say('Dafür brauchst du gerade Internet.', 'You need to be online for this.');
 const KINDS: [string, string][] = [['plastic', say('🥤 Plastik', '🥤 Plastic')], ['paper', say('📄 Papier', '📄 Paper')], ['metal', say('🥫 Metall', '🥫 Metal')], ['other', say('❓ Anderes', '❓ Other')]];
 
 /** The quest book: shows all quests and lets players tick off what they have done outside of the game. */
@@ -96,14 +97,14 @@ export class QuestBook {
     const { at } = await now();
     if (DAILY.has(q.id) && tickedToday(this.ctx.quests.entries, q.id, at)) return toast(say('Heute hast du das schon. Morgen geht es weiter.', 'You have already done this today. Carry on tomorrow.'));
     const reason = await this.ctx.quests.record({ t: 'tick', quest: q.id });
-    if (reason) return toast(reason === 'pause' ? say('Warte zehn Minuten bis zum nächsten Mal.', 'Wait ten minutes before the next one.') : say('Das zählt gerade nicht.', 'This does not count right now.'));
+    if (reason) return toast(reason === 'no clock' ? OFFLINE : reason === 'pause' ? say('Warte zehn Minuten bis zum nächsten Mal.', 'Wait ten minutes before the next one.') : say('Das zählt gerade nicht.', 'This does not count right now.'));
     this.after(q);
   }
 
   private async reading(q: Quest): Promise<void> {
     const mark = this.ctx.quests.entries.findLast((e) => (e.fact.t === 'begin' || e.fact.t === 'timer') && e.fact.quest === q.id), start = await now();
     let begun = mark?.fact.t === 'begin' && start.at - mark.at < 180 * MINUTE ? mark.at : 0;
-    if (!begun) { if (await this.ctx.quests.record({ t: 'begin', quest: q.id })) return toast(say('Das hat nicht geklappt.', 'That did not work.')); begun = start.at; }
+    if (!begun) { if (await this.ctx.quests.record({ t: 'begin', quest: q.id })) return toast(OFFLINE); begun = start.at; }
     const from = performance.now() - (start.at - begun), clock = el('div', { class: 'countdown' }), finish = el('button', { class: 'primary', disabled: true, onclick: async () => {
       if (await this.ctx.quests.record({ t: 'timer', quest: q.id })) return toast(say('Noch ein kleines bisschen.', 'Just a little longer.'));
       this.after(q);
@@ -130,7 +131,7 @@ export class QuestBook {
       else if (found.away > 0) note.textContent = say(`Noch nicht da. Am nächsten ist: ${found.name}, ${distance(found.away)}.`, `Not there yet. The closest is ${found.name}, ${distance(found.away)}.`);
       else {
         const reason = await this.ctx.quests.record({ t: 'place', place: q.place! });
-        if (reason) note.textContent = say('Hier warst du heute schon. Komm an einem anderen Tag wieder.', 'You have been here today. Come back on another day.');
+        if (reason) note.textContent = reason === 'no clock' ? OFFLINE : say('Hier warst du heute schon. Komm an einem anderen Tag wieder.', 'You have been here today. Come back on another day.');
         else this.after(q);
       }
     } }, say('Ich bin da', 'I am here'));
@@ -150,7 +151,8 @@ export class QuestBook {
       planned.setHours(h, m, 0, 0);
       const delay = Math.round((at - planned.getTime()) / MINUTE);
       if (delay < -15 || delay > 90) { note.textContent = say('Tippe erst, wenn der Bus wirklich da ist.', 'Only tap when the bus is really there.'); return; }
-      if (await this.ctx.quests.record({ t: 'bus', way: way.value as 'to', delay })) { note.textContent = say('Diese Fahrt hast du heute schon gemessen.', 'You have already timed this ride today.'); return; }
+      const reason = await this.ctx.quests.record({ t: 'bus', way: way.value as 'to', delay });
+      if (reason) { note.textContent = reason === 'no clock' ? OFFLINE : say('Diese Fahrt hast du heute schon gemessen.', 'You have already timed this ride today.'); return; }
       toast(late(delay));
       if (this.ctx.quests.state.done.has(q.id) && busReport(this.ctx.quests.entries).rides.length === q.goal) this.think(q); else this.bus(q);
     } }, `🚌 ${say('Der Bus ist da!', 'The bus is here!')}`);

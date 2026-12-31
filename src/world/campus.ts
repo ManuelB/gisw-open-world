@@ -13,7 +13,7 @@ const ring = (way: Way): Point[] => (closed(way) ? way.points.slice(0, -1) : way
 // IDs of the ways in OpenStreetMap
 const UPPER = 1549002133, ELEMENTARY = 689792012, KINDERGARTEN = 689793497, SCIENCE = 689792014, GYM = 1548718124, SMALL_GYM = 1548740494, POOL = 1548740495;
 /** Which edge of which building has the door. The number is the index of its first corner. */
-const DOORS: [ZoneId, number, number][] = [['kiga', KINDERGARTEN, 42], ['grund', ELEMENTARY, 7], ['ober', UPPER, 12], ['gym', GYM, 4]];
+const DOORS: [ZoneId, number, number][] = [['kiga', KINDERGARTEN, 42], ['grund', ELEMENTARY, 7], ['ober', UPPER, 12], ['gym', GYM, 4], ['aula', UPPER, 2]];
 
 /** Several players can stand in it together. A quest needs it. */
 export const CIRCLE = { x: -70, z: -40, r: 3 };
@@ -207,7 +207,7 @@ export async function build(): Promise<Zone> {
       mesh.castShadow = mesh.receiveShadow = true;
       door.add(mesh);
     };
-    const accent = { kiga: '#2f6f78', grund: '#c8402f', ober: '#e0762a', gym: '#1d5fa8', campus: '#fff' }[to];
+    const accent = { kiga: '#2f6f78', grund: '#c8402f', ober: '#e0762a', gym: '#1d5fa8', aula: '#8a4fa0', campus: '#fff' }[to];
     part(2.9, 2.75, 0.3, 0, 0, 0.1, paint(accent));
     part(1.18, 2.4, 0.1, -0.63, 0, 0.27, paint('#a9d3dc', { emissive: '#35565e' }));
     part(1.18, 2.4, 0.1, 0.63, 0, 0.27, paint('#a9d3dc', { emissive: '#35565e' }));

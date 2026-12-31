@@ -1,10 +1,10 @@
 // Pictures and numbers of one place. Needs Google Chrome and a dev server that was started with VITE_RELAYS=ws://localhost:1
-// node e2e/shots.mjs <url> <folder> <campus|kiga|grund|ober|gym> "x,z,yaw[,pitch[,distance]]; …" [de|en] [phone]
+// node e2e/shots.mjs <url> <folder> <campus|kiga|grund|ober|gym|aula> "x,z,yaw[,pitch[,distance]]; …" [de|en] [phone]
 // x and z count from the middle of the room, as in the code. yaw 3.14 looks north (-z), 0 south, 1.57 east.
 // Free camera: "eye:x,y,z>x,y,z" (from > to), without the player in the way.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-const [url, out, zone, list, language = 'de', phone] = process.argv.slice(2), OX = { campus: 0, kiga: 1000, grund: 1100, ober: 1200, gym: 1300 }[zone];
+const [url, out, zone, list, language = 'de', phone] = process.argv.slice(2), OX = { campus: 0, kiga: 1000, grund: 1100, ober: 1200, gym: 1300, aula: 1400 }[zone];
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ locale: language === 'de' ? 'de-DE' : 'en-US', ...(phone ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1280, height: 800 } }) });

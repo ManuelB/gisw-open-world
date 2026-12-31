@@ -113,7 +113,7 @@ describe('catalogue', () => {
   });
   it('opens chapters one after the other', () => {
     const entry = (fact: Fact): Entry => ({ at: T0, net: true, prev: '', fact, sig: '' });
-    const visits = ['kiga', 'grund', 'ober', 'gym'].map((zone) => entry({ t: 'visit', zone }));
+    const visits = ['kiga', 'grund', 'ober', 'gym', 'aula'].map((zone) => entry({ t: 'visit', zone }));
     expect(state(visits).chapter).toBe(1);
     expect(state([...visits, entry({ t: 'game', ref: 'x', station: 'kiga-math', points: 120, players: 1 })]).chapter).toBe(2);
   });

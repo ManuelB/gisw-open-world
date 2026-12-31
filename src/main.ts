@@ -13,7 +13,7 @@ import { Rounds } from './games/rounds';
 import { Net, newRoomCode, roomCode } from './net';
 import { cleanText, type Position, type Profile } from './protocol';
 import { confetti, QuestBook } from './quests/book';
-import { questById, rank } from './quests/catalog';
+import { FEATHERS, questById, rank } from './quests/catalog';
 import { Quests } from './quests/quests';
 import { agree, hasConsent, track, withdraw } from './stats';
 import { skyImage } from './world/assets';
@@ -33,7 +33,7 @@ const sun = new THREE.DirectionalLight('#fff0d0', 2.6);
 const sky = new THREE.HemisphereLight('#dcecff', '#8a7a58', 1.7);
 let zone: Zone;
 const PLACES: Record<ZoneId, () => Promise<{ build(): Promise<Zone> }>> = {
-  campus: () => import('./world/campus'), kiga: () => import('./world/rooms/kiga'), grund: () => import('./world/rooms/grund'), ober: () => import('./world/rooms/ober'), gym: () => import('./world/rooms/gym'),
+  campus: () => import('./world/campus'), kiga: () => import('./world/rooms/kiga'), grund: () => import('./world/rooms/grund'), ober: () => import('./world/rooms/ober'), gym: () => import('./world/rooms/gym'), aula: () => import('./world/rooms/aula'),
 };
 
 const net = new Net();
@@ -173,7 +173,7 @@ function lookForFeathers(): void {
     if (!mesh.visible || Math.hypot(x - me.x, z - me.z) > 1.3 || Math.abs(y - me.y - 0.8) > 1.6) continue;
     mesh.visible = false;
     play('good');
-    void quests.record({ t: 'find', id }).then((reason) => { if (!reason) toast(`🪶 ${say('Du hast eine goldene Feder gefunden!', 'You found a golden feather!')} ${quests.state.count.get('feathers-20')} / 20`); });
+    void quests.record({ t: 'find', id }).then((reason) => { if (!reason) toast(`🪶 ${say('Du hast eine goldene Feder gefunden!', 'You found a golden feather!')} ${quests.state.count.get('feathers-all')} / ${FEATHERS}`); });
   }
 }
 /** Three players who stand in the circle together for five seconds */
@@ -443,7 +443,7 @@ function simplePanel(title: string, ...content: (Node | string | false | null)[]
   $('panel').replaceChildren(el('div', { class: 'board', role: 'dialog', 'aria-label': title }, el('header', {}, el('h2', {}, title), el('button', { 'aria-label': t('close'), onclick: closePanel }, '✕')), ...content));
 }
 function places(): void {
-  simplePanel(`🧭 ${t('goTo')}`, el('div', { class: 'modes' }, ...ZONES.map((id, i) => el('button', { onclick: () => { closePanel(); if (id !== zone.id || id === 'campus') void travel(id); } }, el('strong', {}, `${['🌳', '🦓', '📚', '🧪', '🏐'][i]} ${t(`zone_${id}`)}`)))));
+  simplePanel(`🧭 ${t('goTo')}`, el('div', { class: 'modes' }, ...ZONES.map((id, i) => el('button', { onclick: () => { closePanel(); if (id !== zone.id || id === 'campus') void travel(id); } }, el('strong', {}, `${['🌳', '🦓', '📚', '🧪', '🏐', '🎭'][i]} ${t(`zone_${id}`)}`)))));
 }
 /** The film that explains the game. After the first consent it is offered by itself, later it is in the settings. */
 function film(first = false): void {
@@ -479,7 +479,7 @@ function startScreen(): void {
     el('div', {}, el('h1', {}, t('title')), el('p', {}, t('subtitle'))),
     lookPicker(look, (next) => { look = next; }, () => renderer, resize),
     el('label', {}, el('span', {}, t('nameLabel')), name, el('small', {}, t('nameHint'))),
-    go, el('div', { class: 'consent' }, t('consent'), el('details', {}, el('summary', {}, t('more')), t('moreText')), t('unofficial')));
+    el('p', { class: 'consent' }, t('consent')), go, el('div', { class: 'consent' }, el('details', {}, el('summary', {}, t('more')), t('moreText')), t('unofficial')));
   if (hasConsent()) name.focus();
 }
 

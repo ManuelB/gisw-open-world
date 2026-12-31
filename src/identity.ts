@@ -1,6 +1,6 @@
 /**
  * The identity of a player: a key pair that this browser creates. The private key cannot be read, not even by this page
- * (`extractable: false`), so nobody can hand over their identity by copying a text. See docs/SICHERHEITSKONZEPT.md.
+ * (`extractable: false`), so nobody can hand over their identity by copying a text.
  */
 export interface Identity {
   /** Public key, 87 characters */
