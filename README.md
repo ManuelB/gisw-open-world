@@ -7,7 +7,7 @@ A multiplayer 3D browser game on the campus of the German International School W
 | Place | Games |
 | --- | --- |
 | Kindergarten, elementary school, upper school | Maths, German and English, each at the level of the room |
-| Gym | Squats, jumping jacks, high knees, arm raises. The webcam counts, a voice counts along |
+| Gym | Squats, jumping jacks, high knees, arm raises. A pictogram and a short film show how each one is done, the webcam counts, a voice counts along |
 | Assembly hall | Meeting place for a class |
 | Campus | Golden feathers to find, friendship circle |
 
@@ -52,6 +52,9 @@ npm run build        # static files in dist/
 
 # the film that explains the game: voices, stand-ins for the webcams, recording, cut
 film/voice.sh <folder>; node film/webcams.mjs <url> <folder>; node film/record.mjs <folder> de; python3 film/cut.py <folder> de
+
+# the films of the exercises in the gym, needed again when the characters or their movements change
+node film/exercises.mjs <folder>
 ```
 
 Every push to `main` is tested and published on GitHub Pages. Relays are listed in `relays.mjs`; the Content Security Policy allows no others. The login for the TURN server is the secret `TURN`; `scripts/turn.sh` takes it from the clipboard. It ends up in the published page, as every browser needs it. Without it the game works too, with fewer direct connections.

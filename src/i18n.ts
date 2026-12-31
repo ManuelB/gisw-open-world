@@ -46,10 +46,7 @@ const TEXTS = {
   // games
   sub_math: ['Mathematik', 'Maths'], sub_deutsch: ['Deutsch', 'German'], sub_english: ['Englisch', 'English'], sub_sport: ['Sport', 'Sports'],
   ex_squat: ['Kniebeugen', 'Squats'], ex_jack: ['Hampelmann', 'Jumping jacks'], ex_knee: ['Knieheben', 'High knees'], ex_arms: ['Arme hoch', 'Arm raises'],
-  how_squat: ['Geh tief in die Knie und steh wieder ganz auf.', 'Bend your knees deeply, then stand up straight.'],
-  how_jack: ['Spring: Beine auseinander und Arme über den Kopf, dann zurück.', 'Jump: legs apart and arms above your head, then back.'],
-  how_knee: ['Zieh abwechselnd die Knie bis zur Hüfte hoch.', 'Lift your knees to your hips, one after the other.'],
-  how_arms: ['Streck beide Arme über den Kopf und nimm sie wieder herunter.', 'Stretch both arms above your head and take them down again.'],
+  playVideo: ['Video abspielen', 'Play video'], stopVideo: ['Video anhalten', 'Stop video'], mistakes: ['Häufige Fehler:', 'Common mistakes:'],
   howQuiz: ['Eine Minute, so viele richtige Antworten wie möglich. Serien geben Extrapunkte.', 'One minute, as many right answers as you can. Streaks earn extra points.'],
   solo: ['Allein spielen', 'Play alone'], versus: ['Gegeneinander', 'Against each other'], coop: ['Gemeinsam', 'Together'],
   versusHint: ['Wer holt die meisten Punkte?', 'Who gets the most points?'], coopHint: ['Schafft zusammen das Ziel!', 'Reach the goal as a team!'],

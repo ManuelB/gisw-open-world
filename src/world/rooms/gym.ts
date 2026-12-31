@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STATIONS } from '../../games/stations';
 import { t } from '../../i18n';
 import { model, place } from '../assets';
 import { Builder, floating, picture, type Zone } from '../kit';
@@ -8,6 +9,7 @@ import { clock, Mirror, PEOPLE, people } from './gym/light';
 import { Atlas, Maker, materials, soft, type V3 } from './gym/make';
 import { balls, BOARD, image, mesh, scoreboard, turf } from './gym/pictures';
 import { HALL, SUN } from './gym/plan';
+import { screens } from './gym/screens';
 
 const OX = 1300, SPOTS: [number, number][] = [[-9.6, -8.5], [-3.2, -8.5], [3.2, -8.5], [9.6, -8.5]];
 /**
@@ -15,7 +17,7 @@ const OX = 1300, SPOTS: [number, number][] = [[-9.6, -8.5], [-3.2, -8.5], [3.2, 
  * Pads, panelling, scoreboard and banners come from the smaller hall. Measures: gym/plan.ts, light: gym/light.ts.
  */
 export async function build(): Promise<Zone> {
-  const mirror = new Mirror(OX), walls = new Atlas(1024, 1024), floor = new Atlas(1056, 392);
+  const mirror = new Mirror(OX), walls = new Atlas(1024, 1024), floor = new Atlas(1568, 584);
   const [kinds, color, shape, trees, megaphone, boombox, extinguisher, medical, alarm] = await Promise.all([
     materials(OX, mirror), image('parquet-color', true), image('parquet-shape', false), image('trees', true),
     model('gym/megaphone'), model('gym/boombox'), model('gym/extinguisher'), model('gym/medical_box'), model('gym/fire_alarm')]);
@@ -58,6 +60,7 @@ export async function build(): Promise<Zone> {
   const swing = ropes(m, 4.6, 9.1);
   store(m, ball);
   places(m, zone, walls, floor, SPOTS, 3.43);
+  const films = screens(m, STATIONS.filter((s) => s.level === 'gym').map(({ exercise, title }, i) => ({ x: SPOTS[i]![0], z: SPOTS[i]![1], exercise: exercise!, title: t(title) })));
 
   // ---- Small things
   place(b, megaphone, -15.25, 3.67, 9.45, 2.2); place(b, boombox, -6, 0.84, 8.5, Math.PI + 0.3);
@@ -98,7 +101,7 @@ export async function build(): Promise<Zone> {
     let n = 0;
     for (const p of here) if (n < PEOPLE) people.value[n++]!.set(p.x - OX, p.z, p.y);
     while (n < PEOPLE) people.value[n++]!.set(0, 1e3, 0);
-    swing(dt, me); loose.update(dt, me, zone, OX); leaves(seconds);
+    swing(dt, me); films(me); loose.update(dt, me, zone, OX); leaves(seconds);
     const now = new Date();
     if (now.getMinutes() !== minute) { minute = now.getMinutes(); scoreboard((time.image as HTMLCanvasElement).getContext('2d')!, now); time.needsUpdate = true; }
   };

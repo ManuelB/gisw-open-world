@@ -48,8 +48,9 @@ export function progress(w: P[], exercise: Exercise): number[] {
   }
 }
 
-/** `SMOOTH_MS`: time constant, so that slow devices with few pictures per second count just as well. */
-const HIGH = 0.75, LOW = 0.3, SMOOTH_MS = 35, MIN_REP_MS = 250;
+/** From HIGH on somebody is at the turning point, below LOW back again. `SMOOTH_MS`: time constant, so that slow devices with few pictures per second count just as well. */
+export const HIGH = 0.75, LOW = 0.3;
+const SMOOTH_MS = 35, MIN_REP_MS = 250;
 /** Counts a repetition when somebody was at the turning point and is back again. */
 export class RepCounter {
   count = 0;
