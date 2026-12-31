@@ -510,7 +510,8 @@ function places(): void {
 function film(first = false): void {
   if (first && load('film')) return;
   save('film', 'offered');
-  const source = `video/gisw-open-world-${lang}`, video = el('video', { class: 'film', controls: true, playsInline: true, preload: 'none', poster: `${source}.jpg`, src: `${source}.mp4` });
+  const source = `video/gisw-open-world-${lang}`, video = el('video', { class: 'film', controls: true, playsInline: true, preload: 'none', poster: `${source}.jpg`, src: `${source}.mp4` },
+    el('track', { kind: 'captions', src: `${source}.vtt`, srclang: lang, label: say('Untertitel', 'Captions'), default: true }));
   video.addEventListener('play', () => track('film'), { once: true });
   simplePanel(`🎬 ${say('So geht’s', 'How it works')}`, video, el('div', { class: 'row' }, el('button', { class: 'primary', onclick: closePanel }, say(first ? 'Überspringen und losspielen' : 'Weiterspielen', first ? 'Skip and play' : 'Keep playing'))));
 }
