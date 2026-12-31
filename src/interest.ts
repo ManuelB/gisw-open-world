@@ -24,6 +24,8 @@ export interface Receiver {
   old: boolean;
   /** Repeats the last message without our help */
   repeats?: boolean;
+  /** What we send can get lost. Then a second message follows soon, or a lost stop would let us walk on for seconds. */
+  lossy?: boolean;
 }
 
 const need = (me: Position, at: Position | null): Need => {
@@ -39,7 +41,7 @@ const angle = (a: number, b: number) => Math.abs(((((a - b) % (2 * Math.PI)) + 3
  * and how wrong it may be depends on how far away they are. If there is not enough budget for all, the most urgent come first.
  */
 export class Interest {
-  private readonly told = new Map<string, { p: Position; at: number }>();
+  private readonly told = new Map<string, { p: Position; at: number; echo: boolean }>();
   private credit = BUDGET / 4;
   private last = 0;
 
@@ -49,21 +51,21 @@ export class Interest {
   due(me: Position, now: number, receivers: ReadonlyMap<string, Receiver>): string[] {
     this.credit = Math.min(BUDGET / 4, this.credit + (BUDGET * Math.max(0, now - this.last)) / 1000);
     this.last = now;
-    const waiting: { user: string; urgency: number; cost: number }[] = [];
-    for (const [user, { at, hops, old, repeats }] of receivers) {
+    const waiting: { user: string; urgency: number; cost: number; echo: boolean }[] = [];
+    for (const [user, { at, hops, old, repeats, lossy }] of receivers) {
       const told = this.told.get(user), n = need(me, at), since = told ? now - told.at : Infinity;
       if (since < n.pause) continue;
       const urgency = told ? Math.max(repeats ? 0 : since / n.anyway, this.wrong(me, told.p, since, n, old)) : Infinity;
-      if (urgency >= 1) waiting.push({ user, urgency, cost: hops > 1 ? RELAYED * hops : DIRECT });
+      if (urgency >= 1 || told?.echo) waiting.push({ user, urgency, cost: hops > 1 ? RELAYED * hops : DIRECT, echo: !!lossy && urgency >= 1 });
     }
     waiting.sort((a, b) => b.urgency - a.urgency);
     const chosen: string[] = [];
     let seen: Position | null = null;
-    for (const { user, cost } of waiting) {
+    for (const { user, cost, echo } of waiting) {
       if (this.credit <= 0) break;
       this.credit -= cost;
       seen ??= decodePosition(encodePosition(me, now)); // with the same rounding as at the receiver
-      this.told.set(user, { p: seen!, at: now });
+      this.told.set(user, { p: seen!, at: now, echo });
       chosen.push(user);
     }
     return chosen;

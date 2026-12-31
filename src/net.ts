@@ -3,6 +3,7 @@ import type { DataPayload, MessageAction, Room } from '@trystero-p2p/core/types'
 import { SIGNALING, TURN } from '../relays.mjs';
 import type { Action, Detour } from './detour';
 import { Interest, type Receiver } from './interest';
+import { Lanes } from './lane';
 import { readCall, readGame, readPosition, readProfile, readWitness, type CallMessage, type GameMessage, type Position, type Profile, type WitnessMessage } from './protocol';
 import { asText, encodePosition, VERSION } from './wire';
 
@@ -17,7 +18,7 @@ const DIRECT = 8;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', CODE_LENGTH = 10;
 /** Messages per second we accept from one player */
 const RATE = 60;
-/** Bits per second for the small picture of a video chat. Without a limit the browser takes several times as much, up to five times over in a group. */
+/** Bits per second for the small picture of a video chat. Without a limit Chrome takes up to 600,000, and that for each person in a group. */
 const VIDEO = 250_000;
 
 export interface Handlers {
@@ -68,6 +69,7 @@ export class Net {
   private readonly interest = new Interest();
   private readonly round = new Interest();
   private readonly busy = new Set<string>();
+  private readonly lanes = new Lanes((user, data) => { if (this.linked.has(user)) this.inbox.get('pos')?.(user, data); });
   private here: Position | null = null;
   private movedAt = 0; private routesAt = 0;
   private room!: Room;
@@ -107,13 +109,13 @@ export class Net {
     listen('game', readGame, on.game);
     listen('call', readCall, on.call);
     listen('quest', readWitness, on.witness);
-    const profile = (this.me = { ...(await me(this.self)), wire: VERSION }), met = (user: string, other: Profile) => { this.knows(user).old = (other.wire ?? 0) < VERSION; this.interest.forget(user); on.profile(user, other); };
+    const profile = (this.me = { ...(await me(this.self)), wire: VERSION }), met = (user: string, other: Profile) => { this.knows(user).old = (other.wire ?? 0) < VERSION; this.routesAt = 0; this.interest.forget(user); on.profile(user, other); };
     const state = room.makeUserState<Profile>('me', profile as never);
     this.profile = state as unknown as typeof this.profile;
     state.onChange((value, { userId, self }) => { const other = self ? null : readProfile(value); if (other && !this.blocked.has(userId)) met(userId, other); }, { replay: true });
     await this.profile.set(profile);
     room.onUserJoin(({ userId }) => { const known = this.users.has(userId); this.linked.add(userId); this.users.add(userId); this.interest.forget(userId); this.routesAt = 0; if (known) on.direct(userId); }, { replay: true });
-    room.onUserLeave(({ userId }) => { this.linked.delete(userId); this.detour?.lost(userId); this.users.delete(userId); this.budget.delete(userId); this.known.delete(userId); this.interest.forget(userId); on.left(userId); });
+    room.onUserLeave(({ userId }) => { this.linked.delete(userId); this.detour?.lost(userId); this.users.delete(userId); this.budget.delete(userId); this.known.delete(userId); this.lanes.close(userId); this.interest.forget(userId); on.left(userId); });
     room.onPeerStream((stream, { userId }) => { if (!this.blocked.has(userId)) on.stream(userId, stream); });
     room.onError((error) => console.info('Network:', error.code));
     this.detour = await Detour.open({
@@ -152,18 +154,27 @@ export class Net {
     this.here = p;
     if (!this.actions || now - this.movedAt < 45) return;
     this.movedAt = now;
-    if (now - this.routesAt > 2000) { this.routesAt = now; for (const { userId, hops } of Object.values(this.room.getPeers())) { const receiver = this.known.get(userId); if (receiver) receiver.hops = hops; } }
+    if (now - this.routesAt > 2000) {
+      this.routesAt = now;
+      for (const { userId, hops, direct, connection } of Object.values(this.room.getPeers())) {
+        const receiver = this.known.get(userId);
+        if (!receiver) continue;
+        receiver.hops = hops;
+        if (direct && connection && !receiver.old) this.lanes.open(userId, connection); else this.lanes.close(userId);
+      }
+    }
     for (const user of this.users) {
       const receiver = this.knows(user);
       if (!this.linked.has(user)) { round.old ||= receiver.old; if (!round.at || away(p, receiver.at) < away(p, round.at)) round.at = receiver.at; }
-      else if (!this.busy.has(user)) linked.set(user, receiver); // What cannot be sent now will be outdated later.
+      else if (!this.busy.has(user)) linked.set(user, Object.assign(receiver, { lossy: this.lanes.has(user) })); // What cannot be sent now will be outdated later.
     }
     const list = [p.zone, hundredths(p.x), hundredths(p.z), hundredths(p.yaw), p.anim, hundredths(p.phase)], bytes = encodePosition(p, now);
     for (const user of this.interest.due(p, now, linked)) {
+      if (this.lanes.send(user, bytes)) continue;
       this.busy.add(user);
       this.actions.pos.send(linked.get(user)!.old ? list : bytes, { target: user }).catch(() => { /* they have just left */ }).finally(() => this.busy.delete(user));
     }
-    if (this.round.due(p, now, new Map([['', round]])).length) this.detour?.send('pos', round.old ? list : asText(bytes));
+    if (this.round.due(p, now, new Map([[round.old ? 'old' : 'new', round]])).length) this.detour?.send('pos', round.old ? list : asText(bytes));
   }
   wave(user: string): void { this.send('wave', 1, user); }
   private neighbours(): string[] { return [...this.users].filter((user) => (this.place(user)?.zone ?? this.here?.zone) === this.here?.zone); }
