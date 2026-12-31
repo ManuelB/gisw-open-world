@@ -5,7 +5,7 @@ import type { Point } from '../kit';
 import { line, type Signs } from './facade';
 import { type Looks, TONE } from './looks';
 import { arc, fine, miters, nearest, shift, smooth, type Mold, type V3 } from './mold';
-import { CIRCLE, COURT_Y, KIGA_TERRACE, LANDING, LEVEL1, PLAN, PLAZA, PLAZA_Y, RAMP, ring, STAIRS, type Stairs, steps, TREES, WALLS } from './plan';
+import { CIRCLE, COURT_Y, KIGA_TERRACE, LANDING, LEVEL1, lipOf, PLAN, PLAZA, PLAZA_Y, RAMP, ring, STAIRS, type Stairs, steps, TREES, WALLS } from './plan';
 import type { Relief } from './relief';
 
 /** What people cannot walk through. `fences`: lines, `blocks`: turned rectangles */
@@ -45,6 +45,7 @@ export function retain({ m, L, R }: Site, path: Point[], o: { above: number | ((
 function stairs(s: Site, at: Stairs, o: { rails?: number[]; sides?: number } = {}): void {
   const { m, L, solid } = s, n = steps(at), rise = (at.top - at.bottom) / n, deep = at.run / n, yaw = Math.atan2(at.dx, at.dz), w = at.width;
   m.put(at.x, 0, at.z, yaw, () => { // local: +z goes downhill
+    m.box(L.concrete, '#e2dacb', w, 2.2, lipOf(at), 0, at.top - 2.21, -lipOf(at) / 2, 'b');
     for (let i = 0; i < n; i++) {
       const y = at.top - i * rise, z0 = i * deep, z1 = z0 + deep;
       m.quad(L.concrete, '#e2dacb', [-w / 2, y, z1], [w / 2, y, z1], [w / 2, y, z0], [-w / 2, y, z0], [0, 0, w, deep]);

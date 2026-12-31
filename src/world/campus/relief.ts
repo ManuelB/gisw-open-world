@@ -26,7 +26,7 @@ export class Relief {
   constructor(file: ArrayBuffer, more: Platform[] = []) {
     const all = new Int16Array(file), size = COLS * ROWS;
     this.near = Float32Array.from(all.subarray(0, size), (v) => v / 100); this.far = Float32Array.from(all.subarray(size), (v) => v / 100);
-    const rings: [Point[], Platform['y']?][] = [[UPPER_WALL], [SCIENCE_WALL], [GYM_WALL], [HALL], [ELEMENTARY], [KIGA_WALL], [PLANT], [NEIGHBOUR], ...PLATFORMS.map((p): [Point[], Platform['y']] => [p.ring, p.y])];
+    const rings: [Point[], Platform['y']?][] = [[UPPER_WALL], [SCIENCE_WALL], [GYM_WALL], [HALL], [ELEMENTARY], [KIGA_WALL], [PLANT], [NEIGHBOUR], ...PLATFORMS.map((p): [Point[], Platform['y']] => [p.ring, p.below ?? p.y])];
     this.cliffs = [...rings.map(([path, roof]): Cliff => ({ path, closed: true, box: boxOf(path, REACH), ...(roof && { roof }) })), ...Object.values(WALLS).map((path): Cliff => ({ path, closed: false, box: boxOf(path, REACH) }))];
     const into = <T>(map: Map<number, T[]>, c: number, item: T) => { const list = map.get(c); if (!list) map.set(c, [item]); else if (!list.includes(item)) list.push(item); };
     for (const cliff of this.cliffs) {

@@ -155,14 +155,14 @@ function tower(m: Mold, L: Looks, R: Relief, i: number): void {
     const height = (a: number) => towerY(Math.min(TOWER_TO, a)) + lift, last = lift ? LEVEL2 : LEVEL1, R0 = TOWER_CORE - 0.03, R1 = TOWER_R;
     for (let k = 0; k < n; k++) {
       const a0 = TOWER_FROM + k * da, a1 = a0 + da, y = height(a0 + da / 2), under = lift || k > 7 ? y - 0.34 : base;
-      m.quad(L.concrete, '#d9d3c6', P(a0, R0, y), P(a0, R1, y), P(a1, R1, y), P(a1, R0, y), [0, 0, 2.2, 0.36]); // angles run clockwise seen from above
-      const before = k ? height(a0 - da / 2) : y - 0.16;
-      m.quad(L.concrete, '#c9c2b4', P(a0, R0, before), P(a0, R1, before), P(a0, R1, y), P(a0, R0, y), [0, 0, 2.2, 0.16]);
-      m.quad(L.concrete, TONE.soffit, P(a0, R1, under), P(a0, R0, under), P(a1, R0, under + 0.14), P(a1, R1, under + 0.14));
+      m.quad(L.concrete, '#d9d3c6', P(a1, R0, y), P(a1, R1, y), P(a0, R1, y), P(a0, R0, y), [0, 0, 2.2, 0.36]);
+      const before = k ? height(a0 - da / 2) : lift ? y - 0.16 : base;
+      m.quad(L.concrete, '#c9c2b4', P(a0, R1, before), P(a0, R0, before), P(a0, R0, y), P(a0, R1, y), [0, 0, 2.2, y - before]);
+      m.quad(L.concrete, TONE.soffit, P(a1, R1, under + (LEVEL1 - LEVEL0) / n), P(a1, R0, under + (LEVEL1 - LEVEL0) / n), P(a0, R0, under), P(a0, R1, under));
     }
     // Landing in front of the balcony
     const steps = 3, d = (Math.PI - TOWER_TO) / steps;
-    for (let k = 0; k < steps; k++) { const a0 = TOWER_TO + k * d, a1 = a0 + d; m.quad(L.concrete, '#d9d3c6', P(a0, R0, last), P(a0, R1, last), P(a1, R1, last), P(a1, R0, last)); m.quad(L.concrete, TONE.soffit, P(a0, R1, last - 0.3), P(a0, R0, last - 0.3), P(a1, R0, last - 0.3), P(a1, R1, last - 0.3)); }
+    for (let k = 0; k < steps; k++) { const a0 = TOWER_TO + k * d, a1 = a0 + d; m.quad(L.concrete, '#d9d3c6', P(a1, R0, last), P(a1, R1, last), P(a0, R1, last), P(a0, R0, last)); m.quad(L.concrete, TONE.soffit, P(a1, R1, last - 0.3), P(a1, R0, last - 0.3), P(a0, R0, last - 0.3), P(a0, R1, last - 0.3)); }
     // Parapet: rises with the stairs
     const N = 26, from = TOWER_FROM - 0.02, yTop = (a: number) => (a > TOWER_TO ? last : LEVEL0 + lift + ((LEVEL1 - LEVEL0) * (a - TOWER_FROM)) / (TOWER_TO - TOWER_FROM) + 0.12) + 1, yLow = (a: number) => (lift ? yTop(a) - 1.5 : Math.min(yTop(a) - 1.5, a < TOWER_FROM + 1 ? base : yTop(a) - 1.5));
     for (let k = 0; k < N; k++) {

@@ -39,20 +39,22 @@ export const KIGA_TERRACE = way(IDS.KINDERGARTEN).flatMap((p): Point[] => {
 });
 
 // ---------------------------------------------------------------- Built ground
-export interface Platform { ring: Point[]; y: (x: number, z: number) => number; bare?: boolean }
-export interface Stairs { x: number; z: number; dx: number; dz: number; width: number; run: number; top: number; bottom: number }
-/** Straight stairs. x, z: middle of the upper edge; dx, dz: direction downhill */
+/** `below`: height that the land keeps under, if it differs from the surface */
+export interface Platform { ring: Point[]; y: (x: number, z: number) => number; below?: (x: number, z: number) => number; bare?: boolean }
+export interface Stairs { x: number; z: number; dx: number; dz: number; width: number; run: number; top: number; bottom: number; lip?: number }
+/** Straight stairs. x, z: middle of the upper edge; dx, dz: direction downhill; lip: paved length before the first step */
 export const STAIRS: Record<'entrance' | 'deck' | 'passage' | 'north' | 'kiga' | 'terrace', Stairs> = {
   entrance: { x: -52.9, z: -24.7, dx: 0.978, dz: -0.207, width: 4.6, run: 4.2, top: PLAZA_Y, bottom: 0.2 },
-  deck: { x: -102.6, z: -84.2, dx: -0.996, dz: 0.09, width: 2.4, run: 8.4, top: LEVEL1, bottom: -3.3 },
+  deck: { x: -102.6, z: -84.2, dx: -0.996, dz: 0.09, width: 2.4, run: 8.4, top: LEVEL1, bottom: -3.3, lip: 0.55 },
   passage: { x: -83.6, z: -85.4, dx: -0.98, dz: 0.2, width: 2.6, run: 2.4, top: PLAZA_Y, bottom: 0.9 },
   north: { x: -90.3, z: -124.3, dx: -0.972, dz: 0.235, width: 3.2, run: 2.6, top: PLAZA_Y, bottom: 0.8 },
   kiga: { x: -46.8, z: -11.9, dx: -0.978, dz: 0.207, width: 2, run: 3, top: 0.1, bottom: -0.9 },
-  terrace: { x: -83.2, z: -0.6, dx: -0.8, dz: -0.6, width: 2, run: 4.4, top: COURT_Y, bottom: -3 },
+  terrace: { x: -83.2, z: -0.6, dx: -0.8, dz: -0.6, width: 2, run: 4.4, top: COURT_Y, bottom: -3, lip: 0.9 },
 };
 export const steps = (s: Stairs) => Math.max(1, Math.round((s.top - s.bottom) / 0.165));
-export const stairRing = ({ x, z, dx, dz, width, run }: Stairs): Point[] => { const w = width / 2; return outward([[x - dz * w, z + dx * w], [x + dz * w, z - dx * w], [x + dz * w + dx * run, z - dx * w + dz * run], [x - dz * w + dx * run, z + dx * w + dz * run]]); };
-const stairY = (s: Stairs) => { const n = steps(s), rise = (s.top - s.bottom) / n; return (x: number, z: number) => s.top - Math.min(n - 1, Math.max(0, Math.ceil((((x - s.x) * s.dx + (z - s.z) * s.dz) / s.run) * n - 1e-6))) * rise; };
+export const lipOf = (s: Stairs) => s.lip ?? 0.3;
+export const stairRing = (s: Stairs): Point[] => { const { x, z, dx, dz, run } = s, w = s.width / 2, l = -lipOf(s), at = (u: number, t: number): Point => [x + dz * u + dx * t, z - dx * u + dz * t]; return outward([at(-w, l), at(w, l), at(w, run), at(-w, run)]); };
+const stairY = (s: Stairs, first = 0) => { const n = steps(s), rise = (s.top - s.bottom) / n; return (x: number, z: number) => s.top - Math.min(n - 1, Math.max(0, first + Math.floor((((x - s.x) * s.dx + (z - s.z) * s.dz) / s.run) * n + 1e-6))) * rise; };
 
 /** Square in front of the main entrance, up the wide stairs */
 export const PLAZA: Point[] = outward([[-71.2, -19.6], [-69.3, -10.6], [-61.3, -12.1], [-47.1, -14.9], [-48.4, -23.2], [-52.4, -22.45], [-53.4, -26.95], [-50, -27.6], [-50.4, -29.4], [-52.2, -30.2], [-74.4, -25.7], [-73.2, -19.2]]);
@@ -89,14 +91,14 @@ const CLIMB_FLOORS: Platform[] = [
 ];
 
 export const HILL = { x: -19.5, z: -142 };
-const inTower = Array.from({ length: 13 }, (_, i) => towerPoint(1, (i / 12) * Math.PI, TOWER_R));
+const inTower = Array.from({ length: 13 }, (_, i) => towerPoint(1, TOWER_FROM + (i / 12) * (Math.PI - TOWER_FROM), TOWER_R)); // before the first step people stand on the land
 /** Small paved place at the upper end of the deck stairs, between the balcony, the science building and the hall */
 export const LANDING: Point[] = outward([[-102.75, -85.6], [-102.1, -82.9], [-101.35, -79.6], [-100.8, -77.2], [-99, -77.6], [-98.9, -83.1], [-99.5, -86.4]]);
 export const PLATFORMS: Platform[] = [
   { ring: LANDING, y: () => LEVEL1 - 0.02 },
   { ring: PLAZA, y: () => PLAZA_Y },
   { ring: outward([...shift(RAMP, 0.95), ...shift(RAMP, -0.95).reverse()]), y: rampLine },
-  ...Object.values(STAIRS).map((s) => ({ ring: stairRing(s), y: stairY(s) })),
+  ...Object.values(STAIRS).map((s) => ({ ring: stairRing(s), y: stairY(s), below: stairY(s, 1) })),
   { ring: KIGA_TERRACE, y: () => COURT_Y },
 ];
 /** Places above the ground: nothing is changed below them */

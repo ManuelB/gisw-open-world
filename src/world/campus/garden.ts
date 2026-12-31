@@ -61,6 +61,8 @@ export function plantBeds(R: Relief): Beds {
   const hedge = (path: Point[], h = 1, solid = true, tints = greens) => {
     for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i]!, [bx, bz] = path[i + 1]!, l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) { const s = (k + 0.5) / n, x = ax + (bx - ax) * s, z = az + (bz - az) * s; beds.hedge.push({ x, z, y: R.land(x, z) - 0.05, yaw: Math.atan2(-(bz - az), bx - ax), size: [l / n, h * (0.94 + r() * 0.12), 1], tint: pick(tints) }); } }
     if (solid) beds.fences.push(path);
+    // The pieces are open at their ends: a bush closes the first and the last one
+    for (const [[x, z], [tx, tz]] of [[path[0]!, path[1]!], [path[path.length - 1]!, path[path.length - 2]!]] as const) { const l = Math.hypot(tx - x, tz - z) || 1, px = x + ((tx - x) / l) * 0.12, pz = z + ((tz - z) / l) * 0.12; beds.bush.push({ x: px, z: pz, y: R.land(px, pz) - 0.05, yaw: r() * 6.283, size: h * 0.92, tint: pick(tints) }); }
   };
   const row = (list: Low[], path: Point[], step: number, wide: number, size: number, tints: string[]) => { for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i]!, [bx, bz] = path[i + 1]!, l = Math.hypot(bx - ax, bz - az); for (let u = 0; u < l; u += step) { const x = ax + ((bx - ax) * u) / l + (r() - 0.5) * wide, z = az + ((bz - az) * u) / l + (r() - 0.5) * wide; if (!blocked(x, z)) list.push({ x, z, y: R.land(x, z) - 0.03, yaw: r() * 6.283, size: size * (0.75 + r() * 0.5), tint: pick(tints) }); } } };
   // In front of the main building in the west: dark hedge, in front of it golden grass below the ginkgos

@@ -103,6 +103,7 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   area([[-81.2, 4.6], [-74, 3.4], [-70.6, 15], [-69, 26], [-65.4, 32.4], [-77, 35.6], [-81.4, 24], [-83.4, 13]], COLORS.tan, LOOSE); line([[-44, 15], [-42.4, 26], [-43.6, 34], [-49.4, 38], [-55.6, 34.6], [-58.4, 26]], 1.8, COLORS.blue, GRAIN);
   for (const p of PLATFORMS) if (p.ring !== KIGA_TERRACE) area(p.ring, COLORS.concrete, GRAIN);
   area([[-46.2, -7.4], [-61.4, -4.4], [-62, -12], [-47, -15]], COLORS.pavers, PAVERS); area([[-41.6, 14.4], [-46.2, -9.2], [-44.8, -9.6], [-40.2, 15]], COLORS.mulch, LOOSE); area([[-43.1, 5], [-45.1, -4.4], [-42.6, -4.9], [-40.6, 4.5]], COLORS.concrete, GRAIN); // free in front of the door
+  blob([[-46.9, -14], [-45.3, -14.4], [-43.6, -10.4], [-45, -9.9]], COLORS.mulch, LOOSE); // bed of the bushes that hide the stairs to the sunken yard
   // Large plates have joints
   const joints = (ringOf: Point[], angle: number, step: number, style = 'rgba(60,50,40,0.34)') => {
     color.c.save(); trace(color.c, ringOf); color.c.closePath(); color.c.clip(); color.c.translate(ringOf[0]![0], ringOf[0]![1]); color.c.rotate(angle); color.c.strokeStyle = style; color.c.lineWidth = 0.09;
