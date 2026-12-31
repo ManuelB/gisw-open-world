@@ -90,11 +90,11 @@ function upper(s: Site): void {
   for (const [x, z, yaw] of [[-10.6, -99.6, 1.78], [-11.4, -103.6, 1.78]] as const) bench(s, x, z, yaw, '#3c5b45');
 }
 
-/** Terrace of the kindergarten: blue sails, a round shade roof, houses, sand, a little road */
+/** Terrace of the kindergarten: round white shade roofs, a long blue one, houses, sand, a little road */
 function kindergarten(s: Site): void {
   const { m, L, signs, solid } = s, Y = COURT_Y, sail = '#4f8fc9';
-  for (const [x, z, r, h] of [[-81.6, 2.6, 2.5, 2.6], [-50, 28.4, 4.3, 3]] as const) {
-    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.2, b = ((i + 1) / 6) * 6.283 + 0.2, p = (t: number, d: number, y: number): V3 => [x + Math.sin(t) * d, Y + y, z + Math.cos(t) * d]; m.quad(L.cloth, i % 2 ? sail : '#5b9bd3', p(a, r, h), p(b, r, h), p(b, 0.02, h + r * 0.42), p(a, 0.02, h + r * 0.42)); m.beam(L.cloth, '#e8eced', p(a, r, h), p(a, 0, h + r * 0.42), 0.05); if (r > 3 || i % 2) { m.post(L.metal, '#e8eced', 0.06, h, ...p(a, r - 0.12, 0), 8); solid.post(x + Math.sin(a) * (r - 0.12), z + Math.cos(a) * (r - 0.12), 0.12); } }
+  for (const [x, z, r, h] of [[-82, 2.8, 2.8, 2.6], [-49.6, 30.2, 4.3, 3]] as const) {
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283 + 0.2, b = ((i + 1) / 12) * 6.283 + 0.2, p = (t: number, d: number, y: number): V3 => [x + Math.sin(t) * d, Y + y, z + Math.cos(t) * d]; m.quad(L.cloth, i % 2 ? '#f4f1e8' : '#ebe7dc', p(a, r, h), p(b, r, h), p(b, 0.02, h + r * 0.42), p(a, 0.02, h + r * 0.42)); if (i % 2) m.beam(L.cloth, '#d8d4c8', p(a, r, h), p(a, 0, h + r * 0.42), 0.04); if (i % (r > 3 ? 2 : 4) === 0) { m.post(L.metal, '#e8eced', 0.06, h, ...p(a, r - 0.12, 0), 8); solid.post(x + Math.sin(a) * (r - 0.12), z + Math.cos(a) * (r - 0.12), 0.12); } }
   }
   // Long round roof along the rim
   const path: Point[] = fine([[-59.4, 27], [-57.6, 33.6], [-54, 37.8], [-49, 39.6], [-44.2, 38.2], [-41, 34.4], [-40.3, 29.6], [-42.2, 18.8]], 1.6), at = (i: number, k: number): V3 => { const [x, z] = path[i]!, [ax, az] = path[Math.max(0, i - 1)]!, [bx, bz] = path[Math.min(path.length - 1, i + 1)]!, l = Math.hypot(bx - ax, bz - az), a = (k / 8) * Math.PI, w = -Math.cos(a) * 1.25; return [x - ((bz - az) / l) * w, Y + 2.35 + Math.sin(a) * 0.85, z + ((bx - ax) / l) * w]; };

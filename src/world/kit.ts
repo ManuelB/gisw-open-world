@@ -5,7 +5,8 @@ export type Point = [x: number, z: number];
 export type ZoneId = 'campus' | 'kiga' | 'grund' | 'ober' | 'gym' | 'aula';
 export const ZONES: ZoneId[] = ['campus', 'kiga', 'grund', 'ober', 'gym', 'aula'];
 export interface Box { x0: number; x1: number; z0: number; z1: number }
-export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string; talk?: true }
+/** `yaw`: where people look who come in through this door. Without it they start at the usual place of the room. */
+export interface Spot { x: number; z: number; r: number; to?: ZoneId; yaw?: number; station?: string; talk?: true }
 /** Something hidden that rewards curiosity. See `Builder.feather`. */
 export interface Find { id: string; x: number; y: number; z: number; mesh: THREE.Object3D }
 type Triple = [x: number, y: number, z: number];

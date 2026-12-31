@@ -3,7 +3,7 @@ import { BOARDS, stationById } from '../games/stations';
 
 /** Another player confirms with their own signature that they were there. */
 export interface Witness { by: string; at: number; sig: string }
-export type Shared = 'team' | 'circle' | 'wave';
+export type Shared = 'team' | 'circle' | 'wave' | 'invite';
 /** What a player has done. Facts are only kept on this device. */
 export type Fact =
   | { t: 'me'; key: string }
@@ -12,6 +12,8 @@ export type Fact =
   | { t: 'team'; ref: string; station: string; players: number; witnesses: Witness[] }
   | { t: 'circle'; ref: string; witnesses: Witness[] }
   | { t: 'wave'; ref: string; witnesses: Witness[] }
+  /** Somebody has come through our link. `ref` belongs to the guest, so everybody counts once. */
+  | { t: 'invite'; ref: string; witnesses: Witness[] }
   | { t: 'place'; place: string }
   | { t: 'tick'; quest: string } | { t: 'begin'; quest: string } | { t: 'timer'; quest: string }
   | { t: 'bus'; way: 'to' | 'from'; delay: number }
@@ -21,6 +23,9 @@ export interface Entry { at: number; net: boolean; prev: string; fact: Fact; sig
 
 export const MAX_ENTRIES = 6000;
 export const MINUTE = 60_000, READING_MINUTES = 10, TICK_PAUSE_MINUTES = 10, WITNESS_MINUTES = 5;
+/** Guests come while the player who has invited them is away, so their confirmation may be older. */
+const INVITE_MINUTES = 40 * 24 * 60;
+export const guestRef = (guest: string): string => `invite-${guest.slice(0, 32)}`;
 export const day = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 /** Quests that count once a day. The others may be ticked again after a pause. */
 export const DAILY = new Set(['teeth', 'kind', 'energy']);
@@ -47,11 +52,12 @@ export function refuse(fact: Fact, at: number, before: readonly Entry[]): string
     }
     case 'visit': return text(fact.zone, 10) && !facts.some((f) => f.t === 'visit' && f.zone === fact.zone) ? null : 'known';
     case 'find': return text(fact.id, 20) && !facts.some((f) => f.t === 'find' && f.id === fact.id) ? null : 'known';
-    case 'team': case 'circle': case 'wave': {
+    case 'team': case 'circle': case 'wave': case 'invite': {
       if (!text(fact.ref) || (fact.t === 'team' && !stationById.has(fact.station)) || !Array.isArray(fact.witnesses) || fact.witnesses.length === 0 || fact.witnesses.length > 12) return 'witnesses';
       const own = facts[0]?.t === 'me' ? facts[0].key : '', by = fact.witnesses.map((w) => w.by);
       if (by.includes(own) || new Set(by).size !== by.length) return 'witnesses';
-      if (fact.witnesses.some((w) => !KEY.test(w.by) || !SIGNED.test(w.sig) || Math.abs(w.at - at) > WITNESS_MINUTES * MINUTE)) return 'witnesses';
+      if (fact.witnesses.some((w) => !KEY.test(w.by) || !SIGNED.test(w.sig) || w.at - at > WITNESS_MINUTES * MINUTE || at - w.at > (fact.t === 'invite' ? INVITE_MINUTES : WITNESS_MINUTES) * MINUTE)) return 'witnesses';
+      if (fact.t === 'invite' && (by.length !== 1 || fact.ref !== guestRef(by[0]!))) return 'witnesses';
       if (facts.some((f) => f.t === fact.t && 'ref' in f && f.ref === fact.ref)) return 'counted already';
       if (fact.t === 'circle' && today('circle', () => true)) return 'once a day';
       return null;

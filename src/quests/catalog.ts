@@ -5,7 +5,7 @@ import type { PlaceKind } from './where';
 
 export type Track = 'story' | 'out' | 'life' | 'care';
 /** What the button of a quest does */
-export type Action = 'teeth' | 'tick' | 'timer' | 'place' | 'bus' | 'litter';
+export type Action = 'teeth' | 'tick' | 'timer' | 'place' | 'bus' | 'litter' | 'invite';
 export interface Quest {
   id: string; track: Track; icon: string;
   /** Only for the story: chapters open one after the other. */
@@ -44,6 +44,8 @@ export const QUESTS: Quest[] = [
     count: (f) => points(f, () => true), why: GAMIFICATION, source: GAMIFICATION_LINK },
   { id: 'hello', track: 'story', chapter: 1, icon: '👋', goal: 2, together: 2, title: say('Hallo zusammen', 'Hello everyone'), text: say('Wink zwei verschiedenen Leuten zu.', 'Wave at two different people.'),
     count: (f) => people(f, 'wave'), why: say('Sich verbunden zu fühlen ist einer der drei Gründe, warum Spiele Freude machen.', 'Feeling connected is one of three reasons why games are fun.'), source: 'https://doi.org/10.1007/s11031-006-9051-8' },
+  { id: 'invite', track: 'story', chapter: 1, icon: '💌', goal: 2, action: 'invite', title: say('Bring Freunde mit', 'Bring your friends'), text: say('Schick deinen Link zwei Leuten, die du kennst. Es zählt, sobald sie darüber ins Spiel kommen.', 'Send your link to two people you know. It counts as soon as they join the game through it.'),
+    count: (f) => people(f, 'invite'), why: TOGETHER, source: GAMIFICATION_LINK },
   { id: 'feathers-3', track: 'story', chapter: 1, icon: '🪶', goal: 3, title: say('Greifs verlorene Federn', "The griffin's lost feathers"), text: say('Der Greif hat Federn verloren. Finde drei. Schau auch oben, hinten und da, wo etwas nicht hinpasst.', 'The griffin has lost feathers. Find three. Look up, look behind things, and look where something does not belong.'),
     count: (f) => f.filter((x) => x.t === 'find').length, why: CURIOUS, source: CURIOUS_LINK },
   // 2: knowledge

@@ -16,10 +16,11 @@ import { Net, newRoomCode, roomCode } from './net';
 import { cleanText, type Position, type Profile } from './protocol';
 import { confetti, QuestBook } from './quests/book';
 import { FEATHERS, questById, rank } from './quests/catalog';
+import { invitedBy } from './quests/invites';
 import { Quests } from './quests/quests';
 import { agree, hasConsent, track, withdraw } from './stats';
 import { skyImage } from './world/assets';
-import { CIRCLE, PLAN } from './world/campus';
+import { CIRCLE, MASCOT, PLAN } from './world/campus';
 import { collide, inside, STEP, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
 
 document.documentElement.lang = lang;
@@ -169,10 +170,12 @@ async function travel(to: ZoneId): Promise<void> {
   try {
     const [{ zone: next }] = await Promise.all([loadZone(to), new Promise((ok) => setTimeout(ok, 200))]);
     let at = next.spawn;
-    if (to === 'campus' && from !== 'campus') {
-      const door = next.spots.find((s) => s.to === from)!;
+    // The door that leads back. The upper school has none to the outside: from there people come out of the main entrance.
+    const door = next.spots.find((s) => s.to === from) ?? (from === 'campus' ? undefined : next.spots.find((s) => s.to === 'aula'));
+    if (door && to !== 'campus' && door.yaw !== undefined) at = { x: door.x, z: door.z, yaw: door.yaw };
+    else if (door && to === 'campus') {
       // Look away from the building
-      const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !next.walls.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
+      const yaw = [door.yaw ?? 0, 0, 1, 2, 3, 4, 5, 6, 7].map((i, k) => (k ? (i * Math.PI) / 4 : i)).find((a) => !next.walls.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
       at = { x: door.x, z: door.z, yaw };
     }
     await enter(next, scatter(next, at, 0.7));
@@ -220,8 +223,8 @@ function tracker(): void {
   line.hidden = !q || quests.state.done.has(q.id);
   if (q) line.textContent = `📌 ${q.icon} ${q.title}: ${quests.state.count.get(q.id) ?? 0} / ${q.goal}`;
 }
-/** The little griffin of the quests. It stands where everybody arrives, turns to whoever comes close and explains the quest book. */
-const greif = Object.assign(new Mascot(), { at: { x: -46.6, z: -18.6, yaw: 0.9 }, joy: 0 });
+/** The griffin of the quests. It stands where everybody arrives, turns to whoever comes close and explains the quest book. */
+const greif = Object.assign(new Mascot(), { at: MASCOT, joy: 0 });
 function greet(dt: number): void {
   if (zone.id !== 'campus') return;
   const { at, group } = greif, dx = me.x - at.x, dz = me.z - at.z, near_ = Math.hypot(dx, dz) < 7;
@@ -541,9 +544,21 @@ function startScreen(): void {
   $('start-board').replaceChildren(
     el('div', {}, el('h1', {}, t('title')), el('p', {}, t('subtitle'))),
     lookPicker(look, (next) => { look = next; }, () => renderer, resize),
+    ...(!invitedBy() ? [] : [el('p', {}, `💌 ${say('Du wurdest eingeladen! Wenn du losspielst, erfährt die Person, dass jemand über ihren Link gekommen ist.', 'You have been invited! When you start playing, that person learns that somebody has come through their link.')}`)]),
     el('label', {}, el('span', {}, t('nameLabel')), name, el('small', {}, t('nameHint'))),
     el('p', { class: 'consent' }, t('consent', t(talksByItself() ? 'talkNear' : 'talkAsk'))), go, el('div', { class: 'consent' }, el('details', {}, el('summary', {}, t('more')), t('moreText')), t('unofficial')));
   if (hasConsent()) name.focus();
+}
+
+/** Thanks whoever has invited us, again at the next start if no relay can be reached, and looks for our own guests. */
+async function invitations(): Promise<void> {
+  const host = invitedBy() ?? load('invited-by');
+  if (host) {
+    save('invited-by', host);
+    if (invitedBy()) history.replaceState(null, '', location.pathname + location.search);
+    if (await quests.thank(host).catch(() => false)) save('invited-by', null);
+  }
+  if (load('invited')) await quests.expectGuests();
 }
 
 async function start(name: string, look: number): Promise<void> {
@@ -552,6 +567,7 @@ async function start(name: string, look: number): Promise<void> {
   play('tick'); // unlocks sound while the click counts
   const [id] = await Promise.all([agree(name), quests.open()]);
   me.profile = { name, id, look };
+  void invitations();
   hideFound();
   me.avatar = new Avatar(look, label(me.profile));
   me.avatar.hideLabel();

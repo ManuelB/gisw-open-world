@@ -1,5 +1,5 @@
 // Players meet, talk and play in real browsers, with a local relay. Needs Google Chrome.
-// node e2e/run.mjs [folder for screenshots] [call|open|quiz|team|sport|quests]
+// node e2e/run.mjs [folder for screenshots] [call|open|quiz|team|sport|quests|invite]
 // The parts run at the same time, each in a private room of its own. CAMERA=file.mjpeg replaces the webcam.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -175,6 +175,28 @@ const PARTS = {
   await c.close(); await thief.close();
   await eventually(a, () => game.others.size === 1, null, 40000);
   },
+  async invite({ a, b, check, player }) {
+  const guests = () => a.evaluate(() => game.quests.entries.filter((e) => e.fact.t === 'invite').length), arrived = (n) => eventually(a, (n) => game.quests.entries.filter((e) => e.fact.t === 'invite').length === n, n);
+  await a.click('#menu button:first-child'); await a.locator('.quest', { hasText: 'Bring Freunde mit' }).locator('button.primary').click();
+  const link = await a.inputValue('#panel input'), key = await a.evaluate(() => game.quests.key);
+  check('The link contains the public key', link.endsWith(`#von=${key}`), link.slice(0, 40)); await a.screenshot({ path: `${OUT}/invite.png` });
+  // The first guest comes while the other one is playing.
+  const c = await player('en-US', 'C', link);
+  check('Guests are told about it', /invited/.test(await c.textContent('#start-board'))); await c.screenshot({ path: `${OUT}/invited.png` });
+  check('Opening the page alone does not count', await guests() === 0);
+  await begin(c, 'Lama');
+  check('The first guest counts', await arrived(1)); check('… and the link is used up', await c.evaluate(() => !location.hash && !localStorage.getItem('gisw-open-world:invited-by')));
+  // The same guest again, and our own link in our own browser
+  await c.goto('about:blank'); await c.goto(link); await c.waitForSelector('#start-board input'); await c.click('#start-board button.primary'); await c.waitForSelector('#hud:not([hidden])'); await c.waitForTimeout(1500);
+  check('Nobody counts twice', await guests() === 1);
+  // The second one comes while nobody is there.
+  const page = a.url(); await a.goto('about:blank');
+  const d = await player('de-DE', 'D', link); await begin(d, 'Igel'); await eventually(d, () => !localStorage.getItem('gisw-open-world:invited-by'));
+  await a.goto(page); await a.waitForSelector('#start-board input'); await a.click('#start-board button.primary'); await a.waitForSelector('#hud:not([hidden])');
+  check('A guest who came in the meantime counts at the next start', await arrived(2)); check('Two guests finish the quest', await a.evaluate(() => game.quests.state.done.has('invite')));
+  check('Relays see neither key', [...relay.events.values()].filter((e) => e.kind === 4712).length >= 2 && [...relay.events.values()].every((e) => e.kind !== 4712 || !JSON.stringify(e).includes(key.slice(0, 20))));
+  await c.close(); await d.close();
+  },
   async sport({ a, check }) {
   await go(a, 'gym');
   await a.waitForTimeout(200); await a.evaluate(() => game.panel.open('gym-squat'));
@@ -188,14 +210,14 @@ async function run(part, code) {
   const errors = [], lines = [], browser = await chromium.launch({ channel: 'chrome', args: ARGS });
   const check = (name, ok, extra = '') => { lines.push(`${ok ? '✓' : '✗'} ${name} ${extra}`); if (!ok) failed++; };
   let sockets = 0;
-  const player = async (locale, name) => {
+  const player = async (locale, name, url = `http://localhost:${PORT}/${code ? `#room=${code}` : ''}`) => {
     const context = await browser.newContext({ locale, viewport: { width: 1100, height: 700 }, permissions: ['camera', 'microphone'] }), page = await context.newPage();
-    await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
-    page.setDefaultTimeout(15000);
+    await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; if (!navigator.mediaDevices) return; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
+    page.setDefaultTimeout(40000); // several windows with 3D take a while to load on a busy computer
     page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`${name}: ${m.text()}`); });
     page.on('pageerror', (e) => errors.push(`${name}: ${e.stack}`));
-    await page.goto(`http://localhost:${PORT}/${code ? `#room=${code}` : ''}`);
+    await page.goto(url);
     await page.waitForSelector('#start-board input');
     return page;
   };

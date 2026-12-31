@@ -5,7 +5,7 @@ import { Builder, floating, type Zone } from '../kit';
 import { building, type Materials } from './aula/building';
 import { Works } from './aula/form';
 import { painted, pictures, slides } from './aula/pictures';
-import { DECK, drumWall, ground, HALF, HEIGHT, PARAPETS, PIT, solid, STAGE } from './aula/plan';
+import { DECK, drumWall, EAST, ground, HALF, HEIGHT, PARAPETS, PIT, solid, STAGE } from './aula/plan';
 import { birds, furnish } from './aula/things';
 
 const SUN: [number, number, number] = [-24, 62, 27];
@@ -51,13 +51,15 @@ export async function build(): Promise<Zone> {
 
   const exit = floating(t('leave'), 0.34, { background: '#2f7a4d' });
   exit.position.set(0, 2.85, HALF.z - 0.75);
-  b.group.add(exit);
+  const upper = floating(t('zone_ober'), 0.34, { background: '#c9652a' });
+  upper.position.set(EAST - 0.55, 2.85, 12.17);
+  b.group.add(exit, upper);
 
   b.boxes.push(...PARAPETS.map(({ x0, x1, z0, z1 }) => ({ x0: x0 + b.ox, x1: x1 + b.ox, z0, z1 })));
   b.bake();
   const zone: Zone = {
     id: 'aula', group: b.group, bounds: { x0: b.ox - HALF.x, x1: b.ox + HALF.x, z0: -HALF.z, z1: HALF.z }, height: HEIGHT, boxes: b.boxes, walls: [drumWall(b.ox)], posts: [],
-    spots: [{ x: b.ox, z: HALF.z - 0.7, r: 1.1, to: 'campus' }], spawn: { x: b.ox, z: 11.4, yaw: Math.PI },
+    spots: [{ x: b.ox, z: HALF.z - 0.7, r: 1.1, to: 'campus' }, { x: b.ox + EAST - 0.75, z: 12.17, r: 1.2, to: 'ober', yaw: -Math.PI / 2 }], spawn: { x: b.ox, z: 11.4, yaw: Math.PI },
     ground: (x, z) => ground(x - b.ox, z), top: (x, z) => solid(x - b.ox, z), light: { env: 'school_hall', envIntensity: 0.3, sky: 1.75, sun: 4.2, sunFrom: SUN, hall: { from: [b.ox - HALF.x - 0.3, PIT, -HALF.z - 0.5], to: [b.ox + HALF.x + 0.3, 7.8, HALF.z + 0.5] }, exposure: 0.95, background: '#20262b' }, finds: b.finds,
   };
   zone.update = (_dt, seconds) => flutter(seconds);

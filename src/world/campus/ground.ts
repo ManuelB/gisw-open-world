@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { seeded } from '../../games/questions';
 import type { Point } from '../kit';
+import { BEDS, ISLANDS, LOT_PATH } from './lots';
 import { smooth } from './mold';
-import { closed, DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_ROOF, KIGA_TERRACE, PITCH_FRONT, PLAN, PLATFORMS, ring, SCIENCE_WALL, UPPER_WALL, WALLS, type Way } from './plan';
+import { closed, DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_ROOF, KIGA_TERRACE, PITCH_FRONT, PLAN, PLATFORMS, ring, SCIENCE, SCIENCE_WALL, UPPER_WALL, WALLS, type Way, YARD } from './plan';
 import { AREA, type Relief } from './relief';
 
 const url = (path: string) => `${import.meta.env.BASE_URL}assets/campus/${path}`;
@@ -21,7 +22,7 @@ async function layers(): Promise<{ tops: THREE.DataArrayTexture; bumps: THREE.Da
   return { tops: stack(tops, THREE.SRGBColorSpace), bumps: stack(bumps, THREE.NoColorSpace) };
 }
 
-export const COLORS = { grass: '#8a9148', lawn: '#7f9743', pitch: '#7a9a3e', turf: '#4d8a4a', greentop: '#5c9c70', track: '#a9452f', concrete: '#b8af9f', pavers: '#aaa49b', strip: '#b0593f', asphalt: '#6f7174', chips: '#c39a6b', mulch: '#6a4a36', sand: '#e9dcbc', forest: '#8d7446', court: '#6c8f7f', rubber: '#86a77f', blue: '#5f87ad', tan: '#a88d76' };
+export const COLORS = { grass: '#8a9148', lawn: '#7f9743', pitch: '#7a9a3e', turf: '#3a6b45', greentop: '#6b8c6a', track: '#a9452f', concrete: '#b8af9f', pavers: '#aaa49b', strip: '#b0593f', asphalt: '#6f7174', chips: '#c39a6b', mulch: '#6a4a36', sand: '#e9dcbc', forest: '#8d7446', court: '#6f8a68', rubber: '#86a77f', blue: '#5f87ad', tan: '#a88d76' };
 /** Kinds of surface: red = grass, green = pavers, blue = wood chips and mulch, black = fine grain (asphalt, rubber, concrete) */
 const GRASS = '#f00', PAVERS = '#0f0', LOOSE = '#00f', GRAIN = '#000';
 
@@ -74,20 +75,17 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   // Paths
   const road = ways((w) => w.kind === 'road' && w.id !== 689792021);
   for (const way of road) line(way.points, way.highway === 'residential' ? 8 : 6, COLORS.asphalt, GRAIN, 'round');
-  const skip = new Set([1548587730, 1548516685, 1548516686, 1548587729, 1554665519, 1554665520, 1548587734, 1549002142, 1549002140, 689792021, 689794346]);
+  const skip = new Set([1548587730, 1548516685, 1548516686, 1548587729, 1554665519, 1554665520, 1548587734, 1549002142, 1549002140, 689792021, 689794346, 1554665521, 1554665522, 1554665523, 1554665524, 1554665525, 1554665526, 1554665527, 1554665528, 1554665529, 1554665530]);
   for (const way of ways((w) => w.kind === 'path' && !closed(w) && !skip.has(w.id))) { const soft = way.surface === 'ground' || way.surface === 'gravel' || way.surface === 'unpaved'; line(way.points, soft ? 1.5 : 2.4, soft ? '#a48c64' : COLORS.concrete, soft ? LOOSE : GRAIN, 'round'); }
   // Wide concrete strip around the drive, drive with its island
   area([[-49.5, -29.3], [-23, -34.9], [-9, -37.6], [12, -41.8], [39, -46], [40, -38], [-36, -23.5], [-39.4, -18], [-35.4, 2.4], [-31, 5.6], [10, -2], [10.5, 1.6], [-35, 11.4], [-41.6, 13], [-46, -9.6], [-47.6, -15.2], [-48.6, -23.4], [-50, -27.6]], COLORS.concrete, GRAIN);
   const lot = ring(PLAN.find((w) => w.id === 689792010)!);
   area(lot, COLORS.asphalt, GRAIN);
-  area(smooth([[-27, -8], [-37.4, -10.5], [-37, -17], [-29, -20], [-22, -16]], true), COLORS.mulch, LOOSE);
-  line([[-23, -13.2], [6.5, -18.4]], 1.6, COLORS.lawn, GRASS);
-  area(smooth([[5, -15], [5.4, -21], [16, -25], [17, -22], [12, -15.6]], true), COLORS.lawn, GRASS);
-  // Car park: islands with mulch and grass, path with trees in the middle
-  const island = (points: Point[], c: string, k: string) => area(smooth(points, true, 2), c, k);
-  island([[-121, 18.6], [-119, 14], [-112.4, 12.8], [-111.4, 17.4]], COLORS.lawn, GRASS); island([[-108.6, 16.6], [-107.6, 12.6], [-103, 13.4], [-102.4, 17]], COLORS.mulch, LOOSE);
-  island([[-111.8, 63], [-104.4, 61.6], [-101.8, 72.6]], COLORS.lawn, GRASS); island([[-98, 66], [-92.6, 65.2], [-90.4, 72], [-93.6, 76]], COLORS.mulch, LOOSE);
-  area([[-110.8, 19], [-108.4, 18.6], [-101, 60.6], [-103.6, 61.4]], COLORS.concrete, GRAIN); area([[-113.6, 19.6], [-111, 19], [-103.8, 61.2], [-106.4, 61.8]], COLORS.lawn, GRASS);
+  // Islands of the car parks, beds and the path with trees between the cars
+  const fills = { mulch: [COLORS.mulch, LOOSE], lawn: [COLORS.lawn, GRASS], concrete: [COLORS.concrete, GRAIN] } as const;
+  for (const { ring: shape, fill: f } of ISLANDS) area(smooth(shape, true, 1), fills[f][0], fills[f][1]);
+  for (const { ring: shape, fill: f } of BEDS) area(shape, fills[f][0], fills[f][1]);
+  line(LOT_PATH, 2.3, COLORS.concrete, GRAIN);
 
   // Lawns next to the main building in the west, bed with ginkgos and grasses
   area([[-111.6, -8.6], [-108.6, 4.6], [-114.4, 5.4], [-121, -26.6], [-117, -27.6], [-113, -27]], COLORS.mulch, LOOSE);
@@ -99,11 +97,13 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   for (const part of [walk.slice(0, 3), walk.slice(4, 9)]) line(part, 3.1, COLORS.strip, PAVERS);
   area([[-113, -122.9], [-136, -118.2], [-137.4, -120.6], [-144.6, -119.4], [-143, -109.2], [-136.8, -110.8], [-134.6, -119], [-113, -123.4], [-111.5, -124.6]], COLORS.concrete, GRAIN);
   // Kindergarten: soft green floor, blue paths, tan rubber mulch
+  // Roof of the science building: low plants, reddish brown for most of the year, and a path for maintenance
+  area(SCIENCE, '#7b685e', LOOSE); line([[-49.6, -118.5], [-44.6, -95.5]], 1.8, COLORS.concrete, GRAIN);
   area(KIGA_TERRACE, COLORS.rubber, GRAIN);
   area([[-81.2, 4.6], [-74, 3.4], [-70.6, 15], [-69, 26], [-65.4, 32.4], [-77, 35.6], [-81.4, 24], [-83.4, 13]], COLORS.tan, LOOSE); line([[-44, 15], [-42.4, 26], [-43.6, 34], [-49.4, 38], [-55.6, 34.6], [-58.4, 26]], 1.8, COLORS.blue, GRAIN);
   for (const p of PLATFORMS) if (p.ring !== KIGA_TERRACE) area(p.ring, COLORS.concrete, GRAIN);
-  area([[-46.2, -7.4], [-61.4, -4.4], [-62, -12], [-47, -15]], COLORS.pavers, PAVERS); area([[-41.6, 14.4], [-46.2, -9.2], [-44.8, -9.6], [-40.2, 15]], COLORS.mulch, LOOSE); area([[-43.1, 5], [-45.1, -4.4], [-42.6, -4.9], [-40.6, 4.5]], COLORS.concrete, GRAIN); // free in front of the door
-  blob([[-46.9, -14], [-45.3, -14.4], [-43.6, -10.4], [-45, -9.9]], COLORS.mulch, LOOSE); // bed of the bushes that hide the stairs to the sunken yard
+  area([[-125, -56.6], [-118.4, -57.8], [-114.8, -39.5], [-112.6, -32.2], [-119, -31], [-121.6, -36]], COLORS.pavers, PAVERS);
+  area(YARD, COLORS.pavers, PAVERS); area([[-41.6, 14.4], [-46.2, -8.4], [-43, -9], [-38.8, 13.4]], COLORS.mulch, LOOSE);
   // Large plates have joints
   const joints = (ringOf: Point[], angle: number, step: number, style = 'rgba(60,50,40,0.34)') => {
     color.c.save(); trace(color.c, ringOf); color.c.closePath(); color.c.clip(); color.c.translate(ringOf[0]![0], ringOf[0]![1]); color.c.rotate(angle); color.c.strokeStyle = style; color.c.lineWidth = 0.09;

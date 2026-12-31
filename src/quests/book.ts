@@ -3,6 +3,7 @@ import { el, load, save, toast } from '../dom';
 import { say } from '../i18n';
 import { busReport, QUESTS, questById, rank, RANKS, tickedToday, type Quest, type Track } from './catalog';
 import { now } from './clock';
+import { inviteLink } from './invites';
 import { DAILY, MINUTE, READING_MINUTES } from './log';
 import { inspect } from './photo';
 import type { Quests } from './quests';
@@ -66,6 +67,7 @@ export class QuestBook {
       case 'place': return say('Ich bin da', 'I am here');
       case 'bus': return say('Bus messen', 'Time the bus');
       case 'litter': return say('Müll gefunden', 'Found litter');
+      case 'invite': return say('Link verschicken', 'Send the link');
       default: return DAILY.has(q.id) ? say('Heute geschafft', 'Done today') : say('Geschafft', 'Done');
     }
   }
@@ -74,6 +76,7 @@ export class QuestBook {
     if (q.action === 'place') return this.place(q);
     if (q.action === 'bus') return this.bus(q);
     if (q.action === 'litter') return this.litter(q);
+    if (q.action === 'invite') return this.invite(q);
     void this.tick(q);
   }
   /** Shows one quest on a page of its own */
@@ -136,6 +139,17 @@ export class QuestBook {
       }
     } }, say('Ich bin da', 'I am here'));
     this.page(q, el('p', {}, q.text), el('p', { class: 'dim' }, INTRO.out), note, go);
+  }
+
+  private invite(q: Quest): void {
+    const link = inviteLink(this.ctx.quests.key), text = say('Komm mit mir auf den Campus der GISW!', 'Join me on the GISW campus!'), count = this.ctx.quests.state.count.get(q.id)!;
+    save('invited', 'yes'); // from now on we look for guests at every start
+    void this.ctx.quests.expectGuests();
+    const copy = () => void navigator.clipboard.writeText(link).then(() => toast(say('Link kopiert', 'Link copied')), () => field.select()), field = el('input', { type: 'text', readOnly: true, value: link, 'aria-label': say('Dein Link', 'Your link'), onfocus: () => field.select() });
+    this.page(q, el('p', {}, q.text), field,
+      el('div', { class: 'row' }, 'share' in navigator ? el('button', { class: 'primary', onclick: () => void navigator.share({ title: 'GISW Open World', text, url: link }).catch(() => { /* changed their mind */ }) }, `💌 ${say('Link teilen', 'Share the link')}`) : null, el('button', { class: 'share' in navigator ? '' : 'primary', onclick: copy }, `📋 ${say('Link kopieren', 'Copy the link')}`)),
+      el('p', {}, say(`Schon da: ${count} von ${q.goal}`, `Already here: ${count} of ${q.goal}`)),
+      el('p', { class: 'dim' }, say('Schick ihn nur Leuten, die du kennst, und stell ihn nicht öffentlich ins Internet. Der Link enthält deinen öffentlichen Schlüssel, aber nicht deinen Namen. Jede Person zählt einmal, auch wenn du gerade nicht spielst.', 'Only send it to people you know and do not post it publicly. The link contains your public key but not your name. Every person counts once, even while you are not playing.')));
   }
 
   private bus(q: Quest): void {

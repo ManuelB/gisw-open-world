@@ -148,8 +148,18 @@ export function furnish(b: Builder, w: Works, m: Materials, x: Extra): void {
   // The N of the natural sciences on a red and white field, with two signs
   {
     const nx = EAST + 0.34, field = (z0: number, z1: number, y0: number, y1: number, color: string) => dull(color, plate(z1 - z0, y1 - y0, nx, (y0 + y1) / 2, (z0 + z1) / 2, W));
-    field(8.7, 13.6, 1.62, BAND, RED); field(8.7, 9.2, 0, 1.62, RED); field(12.9, 13.6, 0, 1.62, NAVY); field(9.2, 12.9, 0, 0.5, NAVY); field(11, 11.12, 0.5, 1.62, NAVY);
-    wall('painted', P.N, 0.86, 0.86, nx - 0.01, 2.05, 11.06, W); wall('painted', P.flask, 1, 1, nx - 0.01, 1.06, 12.05, W); wall('painted', P.cell, 1, 1, nx - 0.01, 1.06, 10.05, W);
+    field(8.7, 13.6, 1.62, BAND, RED); field(8.7, 9.2, 0, 1.62, RED); field(13.25, 13.6, 0, 1.62, NAVY); field(9.2, 11.1, 0, 0.5, NAVY);
+    wall('painted', P.N, 0.86, 0.86, nx - 0.01, 2.05, 10, W); wall('painted', P.flask, 0.8, 0.8, nx - 0.01, 1.5, 14.15, W); wall('painted', P.cell, 1, 1, nx - 0.01, 1.06, 10.05, W);
+  }
+  // Door to the upper school, the same as on its other side
+  {
+    const nx = EAST + 0.33, z = 12.17;
+    dull(BLACK, slab(nx - 0.08, nx, 0, 2.42, z - 1.07, z + 1.07));
+    for (const s of [-1, 1]) {
+      paint('#c9652a', slab(nx - 0.12, nx - 0.07, 0.03, 2.29, z + s * 0.49 - 0.47, z + s * 0.49 + 0.47)); dull(BLACK, slab(nx - 0.13, nx - 0.11, 0.86, 2.1, z + s * 0.52 - 0.21, z + s * 0.52 + 0.21)); dull('#cfe0dc', slab(nx - 0.135, nx - 0.12, 0.89, 2.07, z + s * 0.52 - 0.18, z + s * 0.52 + 0.18));
+      w.add(m.metal, slab(nx - 0.13, nx - 0.11, 0.05, 0.25, z + s * 0.49 - 0.46, z + s * 0.49 + 0.46)); w.add(m.metal, pipe([[nx - 0.12, 0.98, z + s * 0.12], [nx - 0.2, 0.98, z + s * 0.12], [nx - 0.2, 0.98, z + s * 0.86], [nx - 0.12, 0.98, z + s * 0.86]], 0.016, 6));
+    }
+    dull('#30363b', slab(EAST - 1.3, nx, 0.001, 0.012, z - 1.2, z + 1.2));
   }
   // Banner and vents on the parapet over the stage
   wall('pictures', Q.banner, 5.2, 1.45, 1.35, 3.42, NORTH + 0.175, S); dull('#d8d5cc', slab(-1.28, 3.98, 2.67, 4.17, NORTH + 0.15, NORTH + 0.17));
