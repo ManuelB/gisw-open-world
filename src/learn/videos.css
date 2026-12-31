@@ -14,6 +14,9 @@
 #video > p.dim span:last-child { flex-shrink: 0; }
 #video-line { position: fixed; z-index: 3; left: 0; top: -2px; height: 4px; border-radius: 2px; background: var(--wood); transform-origin: 0 50%; pointer-events: none; }
 @media (max-height: 660px) { body:has(#video:not([hidden])) #map { display: none; } }
+/* YouTube's rules: nothing may lie over the player */
+body:has(#video:not([hidden])) .confetti { z-index: 3; }
+@media (min-width: 721px) { body:has(#video:not([hidden])):not(:has(#panel:not([hidden]))) #toasts { left: 32rem; transform: none; width: calc(100% - 33rem); } }
 /* Phone upright: above the thumbs, as wide as the screen */
 @media (max-width: 720px) and (min-height: 521px) {
   #video { --h: max(200px, (100vw - 1rem - 14px) * 9 / 16); left: .5rem; right: .5rem; top: 4.4rem; width: auto; border-width: 3px; padding: .25rem; }
@@ -24,6 +27,7 @@
 /* Phone on its side: at the right, the left belongs to the thumb. The menu moves over, during a call only the faces and the red button stay. */
 @media (max-height: 520px) {
   #video { --h: 200px; left: auto; right: .4rem; top: .4rem; border-width: 3px; padding: .25rem; }
+  body:has(#video:not([hidden])):not(:has(#panel:not([hidden]))) #toasts { left: .8rem; top: 4.4rem; transform: none; width: calc(100% - 26rem); justify-items: start; }
   #video > p.dim, body:has(#video:not([hidden])) #place, body:has(#video:not([hidden])) #menu span { display: none; }
   body:has(#video:not([hidden])) #menu { right: auto; left: .8rem; }
   body:has(#video:not([hidden])) #people { right: auto; left: .8rem; top: 9.4rem; }

@@ -96,7 +96,7 @@ export const THINGS: Record<ZoneId, Thing[]> = {
     { id: 'gym-balls', name: ['Bälle', 'Balls'], at: [[13.9, -9.4]], r: 2, h: 1.5, de: 'XjDDqUCHEN4', en: 'ABBv8nA0XGI' },
     { id: 'gym-ropes', name: ['Kletterseile', 'Climbing ropes'], at: [[4.6, 9.1]], r: 1.6, h: 2.2, de: 'T-9zM9idGSw' },
     { id: 'gym-bars', name: ['Sprossenwand und Muskeln', 'Wall bars and muscles'], at: [[7.6, 10.6]], r: 1.6, h: 2.4, de: 'XjZ5tSXBZG0', en: '2tM1LFFxeKg' },
-    { id: 'gym-vault', name: ['Sprungkasten', 'Vaulting box'], at: [[-14.1, -1.6]], r: 2, h: 1.8, de: 'R8OkKIewEA8', en: '9pxgZGtJWYI' },
+    { id: 'gym-vault', name: ['Sprungkasten', 'Vaulting box'], at: [[-14.1, -1.6]], r: 2, h: 1.8, de: 'R8OkKIewEA8', en: 'ljRlB6TuMOU' },
     { id: 'gym-beam', name: ['Schwebebalken', 'Balance beam'], at: [[14.3, -1.6]], r: 1.8, h: 1.2, de: 'tgHnY7ejiK8', en: 'dOGAQTwCMdM' },
     { id: 'gym-castle', name: ['Mattenburg', 'Castle of mats'], at: [[13.4, 9]], r: 2.4, h: 2.2, de: 'SKvSguxw7d8', en: '7aaPBp2gw3k' },
     { id: 'gym-stand', name: ['Tribüne und Musik', 'Stand and music'], at: [[-10, 8.5]], r: 2, h: 1.9, de: '2kxJpJXneWs', en: '6WNHyAXIN8c' },

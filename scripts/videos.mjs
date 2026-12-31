@@ -9,6 +9,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const FILE = new URL('../src/learn/videos.json', import.meta.url), HEAD = { 'user-agent': 'Mozilla/5.0 (compatible; school-link-check)', cookie: 'SOCS=CAI' };
 const words = process.argv.slice(2), write = words.includes('--write'), show = words.includes('--show'), only = words.filter((w) => !w.startsWith('--'));
 const list = JSON.parse(readFileSync(FILE, 'utf8')), today = new Date().toISOString().slice(0, 10), pause = (ms) => new Promise((done) => setTimeout(done, ms));
+// Channels do not always tell YouTube that somebody paid. The words around a sponsor's name are printed, a person has to look.
+const SPONSOR = /.{0,60}(?:sponsor|brought to you by|in partnership with|thanks to .{3,60} for (?:support|partner|help)|supported by|paid promotion|promo code|gesponsert|werbung|anzeige\b|in kooperation mit|unterstützt von).{0,90}/gi;
 let bad = 0, changed = 0, blocked = false;
 
 async function get(url) {
@@ -42,6 +44,7 @@ for (const id of only.length ? only : Object.keys(list)) {
     if (faults.length) bad++;
     if (news.length) changed++;
     console.log(`${faults.length ? 'BAD ' : news.length ? 'news' : 'ok  '} ${id} ${facts ? `${Math.floor(facts.seconds / 60)}:${String(facts.seconds % 60).padStart(2, '0')} ${facts.channel} | ${facts.title}${facts.notIn ? ' | NOT IN GERMANY' : ''}${facts.ads ? ' | ads' : ''} | cc ${facts.captions}` : video.title ?? ''}${[...faults, ...news].map((f) => `\n       ${f}`).join('')}`);
+    for (const [words] of (text ?? '').replace(/\s+/g, ' ').matchAll(SPONSOR)) console.log(`       look: ${words}`);
     if (show && text) console.log(`       ${text.replace(/\s+/g, ' ').slice(0, 420)}`);
     if (write && facts && !faults.length && list[id]) list[id] = { ...facts, checked: today };
   } catch (e) { console.log(`??   ${id} ${e.message}`); if (blocked) break; }

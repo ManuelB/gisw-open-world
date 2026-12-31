@@ -61,6 +61,14 @@ async function show() {
   check('the player of YouTube without cookies, in German, with sound', src.host === 'www.youtube-nocookie.com' && src.pathname === '/embed/lAkEznfEGA0' && src.searchParams.get('rel') === '0' && !src.searchParams.has('mute'), src.href);
   const box = await frame.boundingBox(), top = await page.evaluate(([x, y, w, h]) => [[0.1, 0.1], [0.5, 0.5], [0.9, 0.9], [0.1, 0.9], [0.9, 0.1]].every(([a, b]) => document.elementFromPoint(x + a * w, y + b * h)?.tagName === 'IFRAME'), [box.x, box.y, box.width, box.height]);
   check('it is large enough and nothing covers it', box.width >= 200 && box.height >= 200 && top, `${Math.round(box.width)} × ${Math.round(box.height)}`);
+  const covers = () => page.evaluate(() => { // a long message and confetti, as after a finished quest
+    const note = document.querySelector('#toasts').appendChild(Object.assign(document.createElement('div'), { className: 'toast', textContent: 'Quest geschafft: '.repeat(6) })), a = note.getBoundingClientRect(), b = document.querySelector('#video').getBoundingClientRect(); note.remove();
+    const rain = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'confetti' })), z = +getComputedStyle(rain).zIndex; rain.remove();
+    return (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) || z >= +getComputedStyle(document.querySelector('#video')).zIndex;
+  }), over = [];
+  for (const [width, height] of [[1280, 800], [1000, 700], [390, 844], [844, 390], [667, 375]]) { await page.setViewportSize({ width, height }); await wait(200); if (await covers()) over.push(`${width} × ${height}`); }
+  await page.setViewportSize({ width: 1280, height: 800 }); await wait(200);
+  check('messages and confetti stay beside it on every screen', !over.length, over.join(', '));
   await page.click('#video header button[aria-label=English]');
   check('switch to English', (await frame.getAttribute('src')).includes('/embed/kRiUEr89ep0'));
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await wait(500);
