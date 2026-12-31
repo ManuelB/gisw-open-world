@@ -103,7 +103,7 @@ export const papers = () => picture(SIZE, SIZE, (c) => {
   TILES.forEach((color, i) => field(c, i * 102, 444, 102, 102, color, (w, h) => { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; c.setLineDash([7, 6]); c.beginPath(); c.roundRect(7, 7, w - 14, h - 14, 12); c.stroke(); text(c, String(i + 1), w / 2, h / 2 + 4, 66, '#fff'); }));
   (lang === 'de' ? LETTERS : ['B', 'O', 'O', 'K', 'S', 'A', 'B', 'C']).forEach((sign, i) => field(c, i * 100, 548, 100, 100, '#e6c08c', (w, h) => {
     for (let k = 0; k < 14; k++) { c.fillStyle = 'rgba(150,95,40,.14)'; c.fillRect(0, r() * h, w, 1 + r() * 2); }
-    c.strokeStyle = TILES[(i * 3) % 10]!; c.lineWidth = 6; c.strokeRect(9, 9, w - 18, h - 18); text(c, sign, w / 2, h / 2 + 5, 72, TILES[(i * 3) % 10]!);
+    const ink = ['#c8372d', '#3c8a50', '#2a63a8', '#d06a1c', '#7a4a9a'][i % 5]!; c.strokeStyle = ink; c.lineWidth = 6; c.strokeRect(9, 9, w - 18, h - 18); text(c, sign, w / 2, h / 2 + 5, 72, ink);
   }));
   ['🦖', '🌸', '⚽', '🚀', '🦄', '🐞'].forEach((icon, i) => field(c, i * 120, 650, 120, 120, BAGS[i]!, () => { c.globalAlpha = 0.28; for (let k = 0; k < 8; k++) disc(c, r() * 120, r() * 120, 6 + r() * 14, '#fff'); c.globalAlpha = 1; text(c, icon, 60, 64, 74, INK); }));
   for (let i = 0; i < 6; i++) field(c, 512 + i * 66, 772, 66, 66, '#fbfaf4', () => { const at: [number, number][] = [[[33, 33]], [[17, 17], [49, 49]], [[17, 17], [33, 33], [49, 49]], [[17, 17], [49, 17], [17, 49], [49, 49]], [[17, 17], [49, 17], [33, 33], [17, 49], [49, 49]], [[17, 15], [49, 15], [17, 33], [49, 33], [17, 51], [49, 51]]][i] as [number, number][]; for (const [x, y] of at) disc(c, x, y, 7, '#23232b'); });
@@ -186,10 +186,10 @@ export const art = () => picture(SIZE, SIZE, (c) => { for (let i = 0; i < DRAWN;
 // ---------------------------------------------------------------- Front of the class
 
 export const board = () => picture(1024, 416, (c) => {
-  const g = c.createLinearGradient(0, 0, 1024, 416); g.addColorStop(0, '#2d5443'); g.addColorStop(1, '#264a3b'); c.fillStyle = g; c.fillRect(0, 0, 1024, 416);
+  const g = c.createLinearGradient(0, 0, 1024, 416); g.addColorStop(0, '#3a6a55'); g.addColorStop(1, '#315d4a'); c.fillStyle = g; c.fillRect(0, 0, 1024, 416);
   const r = shuffler(4);
   for (let i = 0; i < 70; i++) { c.save(); c.translate(r() * 1024, r() * 416); c.rotate((r() - 0.5) * 0.7); c.globalAlpha = 0.012 + r() * 0.025; c.fillStyle = '#fff'; c.fillRect(-150, -20, 300, 24 + r() * 26); c.restore(); }
-  const chalk = (words: string, x: number, y: number, size: number, color: string, wide: number, align: CanvasTextAlign = 'center') => { for (const [dx, dy, a] of [[0, 0, 0.75], [0.8, 0.5, 0.35]] as const) { c.globalAlpha = a; text(c, words, x + dx, y + dy, size, color, wide, align, false); } c.globalAlpha = 1; };
+  const chalk = (words: string, x: number, y: number, size: number, color: string, wide: number, align: CanvasTextAlign = 'center') => { for (const [dx, dy, a] of [[0, 0, 0.95], [0.8, 0.5, 0.5]] as const) { c.globalAlpha = a; text(c, words, x + dx, y + dy, size, color, wide, align, false); } c.globalAlpha = 1; };
   const now = new Date(), date = now.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' });
   chalk(date, 990, 40, 34, '#f3f1e6', 420, 'right');
   chalk(say('Wort des Tages', 'Word of the day'), 40, 44, 32, '#f6dc8a', 330, 'left');
@@ -214,7 +214,7 @@ export const screen = () => picture(1024, 576, (c) => {
 // ---------------------------------------------------------------- Surfaces
 
 /** Grey-beige loop carpet, one square metre */
-export const carpet = () => surface(512, (x, y, r) => { const wobble = Math.sin(y * 0.0491) * 1.6 + Math.sin(x * 0.0368 + y * 0.0123) * 1.3, a = Math.sin(((x + wobble) / 8) * Math.PI) * Math.sin(((y + (Math.floor((x + wobble) / 8) % 2) * 4 + wobble) / 8) * Math.PI), h = 0.5 + a * 0.3 + (r() - 0.5) * 0.5; return [h, 0.8 + a * 0.06 + (r() - 0.5) * 0.26]; }, [176, 168, 155]);
+export const carpet = () => surface(512, (x, y, r) => { const wobble = Math.sin(y * 0.0491) * 1.6 + Math.sin(x * 0.0368 + y * 0.0123) * 1.3, a = Math.sin(((x + wobble) / 8) * Math.PI) * Math.sin(((y + (Math.floor((x + wobble) / 8) % 2) * 4 + wobble) / 8) * Math.PI), h = 0.5 + a * 0.3 + (r() - 0.5) * 0.5; return [h, 0.8 + a * 0.06 + (r() - 0.5) * 0.26]; }, [204, 197, 185]);
 /** Painted concrete blocks, 80 x 40 centimetres of wall */
 export const blocks = () => surface(512, (x, y, r) => { const row = Math.floor(y / 128), bx = (x + (row % 2) * 128) % 256, by = y % 128, joint = Math.min(1, Math.min(bx, 256 - bx, by, 128 - by) / 5), pore = r() < 0.01 ? 0.5 : 1; return [joint * (0.84 + r() * 0.16) * pore, 0.94 + joint * 0.045 + r() * 0.015 - (pore < 1 ? 0.035 : 0)]; }, [255, 255, 255]);
 /** Ribbed red felt of the benches */

@@ -11,7 +11,7 @@ export function outside(b: Room, trees: THREE.Texture): THREE.Mesh {
   // Everything outside is painted with light already in it
   const position: number[] = [], uv: number[] = [], color: number[] = [], index: number[] = [];
   const card = (x: number, z: number, w: number, h: number, cell: [number, number, number, number], bright: number, turn = -Math.PI / 2, y = -0.45) => {
-    const n = position.length / 3, c = Math.cos(turn) * w * 0.5, s = -Math.sin(turn) * w * 0.5, [u, v, cw, ch] = cell, haze = Math.min(0.55, Math.max(0, (x - 24) / 60));
+    const n = position.length / 3, c = Math.cos(turn) * w * 0.5, s = -Math.sin(turn) * w * 0.5, [u, v, cw, ch] = cell, haze = Math.min(0.55, Math.max(0, (Math.hypot(x, z) - 24) / 60));
     position.push(x - c, y, z - s, x + c, y, z + s, x + c, y + h, z + s, x - c, y + h, z - s);
     uv.push(u, 1 - v - ch, u + cw, 1 - v - ch, u + cw, 1 - v, u, 1 - v);
     for (let i = 0; i < 4; i++) color.push(bright * (1 - haze * 0.3), bright * (1 - haze * 0.16), bright * (1 + haze * 0.5));
@@ -24,6 +24,11 @@ export function outside(b: Room, trees: THREE.Texture): THREE.Mesh {
   for (let i = 0; i < 26; i++) card(66 + r() * 14, -95 + i * 7.4 + r() * 4, 17 + r() * 6, 16 + r() * 7, flip([GREEN, GREEN, GOLD, RED, GREEN][i % 5]!), 1.0);
   for (let i = 0; i < 20; i++) card(56 + r() * 3, -66 + i * 6.6, 14, 7.5 + r() * 2.5, flip(HEDGE), 0.62);
   for (let i = 0; i < 17; i++) card(46 + r() * 8, -62 + i * 7.4 + r() * 3, 13 + r() * 4, 12.5 + r() * 4, flip([GREEN, RED, GREEN, GOLD][i % 4]!), 1.15);
+  for (const s of [-1, 1]) { // both ends, for those who look along the windows
+    for (let i = 0; i < 9; i++) card(11 + i * 7 + r() * 3, s * (52 + r() * 9), 14 + r() * 4, 13 + r() * 5, flip([GREEN, GOLD, GREEN, RED][i % 4]!), 1.05, 0);
+    for (let i = 0; i < 9; i++) card(12 + i * 5.2, s * (40 + r()), 6, 3.8, flip(i % 4 === 1 ? BUSH : HEDGE), 0.9, 0);
+    for (const [x, z, cell] of [[17, 33, GREEN], [26, 36, s < 0 ? RED : GOLD]] as const) card(x, s * z, 11, 11.5, flip(cell), 1.25, s * 0.5);
+  }
   for (let i = 0; i < 26; i++) card(40 + r(), -52 + i * 4.1, 5.4, 3.4, flip(i % 5 === 2 ? BUSH : HEDGE), 0.95);
   const near: [number, number, number, number, Cell, number][] = [[34, -27, 11, 11.5, GOLD, 1.3], [33, -9, 12, 12.5, RED, 1.3], [36, 6, 12, 12, GREEN, 1.3], [32, 20, 11, 11, GOLD, 1.3], [31.5, -18, 9, 9.5, GREEN, 1.3], [32, 13.5, 9, 9.5, RED, 1.35], [17, -14, 8.6, 9, RED, 1.4], [13.4, 5.6, 7.8, 8.2, GREEN, 1.4], [12.4, -5.0, 7.0, 7.4, GOLD, 1.5]];
   for (const [x, z, w, h, cell, bright] of near.slice(0, 7)) card(x, z, w, h, flip(cell), bright);

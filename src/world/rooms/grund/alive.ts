@@ -49,7 +49,8 @@ export function dust(b: Room): Update {
   const r = shuffler(6), count = 130, position = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) { const deep = r() * 4, side = -6 + r() * 12; position.set([X - 0.4 - deep, Math.max(0.2, 3.3 * r() - deep * (SUN[1] / SUN[0]) * 0.4), side - deep * (SUN[2] / SUN[0])], i * 3); }
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
-  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#fff3d0', size: 0.016, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const speck = picture(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#777'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); });
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#fff3d0', map: speck, size: 0.02, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }));
   points.frustumCulled = false; b.group.add(points);
   return (seconds) => { points.position.set(Math.sin(seconds * 0.11) * 0.3, Math.sin(seconds * 0.17) * 0.14, Math.sin(seconds * 0.07) * 0.45); };
 }

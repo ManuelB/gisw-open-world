@@ -32,6 +32,7 @@ export async function build(): Promise<Zone> {
     make.load('duck'), make.load('potted_plant_04'),
   ]);
   const r = shuffler(8), f = b.at();
+  duck.scene.traverse((o) => { if (o instanceof THREE.Mesh) (o.material as THREE.MeshStandardMaterial).color.setRGB(1.5, 1.95, 1.2); }); // its picture is rather orange
   walls(b, shell); ceiling(b, m); windows(b, m); door(b, m);
   const shade = outside(b, trees);
   for (const [w, d, x, z] of [[2 * X, 0.03, 0, -Z + 0.012], [X - 1.05, 0.03, -(X + 1.05) / 2, Z - 0.012], [X - 1.05, 0.03, (X + 1.05) / 2, Z - 0.012], [0.03, 2 * Z, -X + 0.012, 0]] as const) f.box(w, 0.1, d, m.satin('#4b4e52'), x, 0, z, 0, false);
@@ -43,7 +44,7 @@ export async function build(): Promise<Zone> {
   for (const [i, x] of [[0, 6.95], [5, 7.2], [8, 7.45]] as const) make.facing(b.at(x, 2.15, -Z + 0.2, (i % 3) * 0.08 - 0.08), m, i, 0.29);
   plant(b.at(8.05, 2.15, -Z + 0.2), m, 'spider', 1);
   // A rubber duck has its own reading room in the bookcase
-  b.at(2.64, 0.533, -Z + 0.19, 0.5).model(duck); f.box(0.86, 0.006, 0.26, m.ribbed('#e0a53a'), 2.85, 0.529, -Z + 0.18); make.open(b.at(2.78, 0.537, -Z + 0.29, 0.3, 0, 0, 0.42), m, 2); plant(b.at(3.2, 0.533, -Z + 0.2), m, 'snake', 9, '#c9704a', 0.5);
+  b.at(3.02, 0.533, -Z + 0.2, -0.35).model(duck); f.box(0.86, 0.006, 0.26, m.ribbed('#e0a53a'), 2.85, 0.529, -Z + 0.18); make.open(b.at(2.98, 0.537, -Z + 0.3, 0.15, 0, 0, 0.42), m, 2); plant(b.at(3.23, 0.533, -Z + 0.18), m, 'snake', 9, '#c9704a', 0.5);
   // The navy rug and the red bench: two parts next to each other
   const navy = print.melange(), rug = skin(lit(new THREE.MeshStandardMaterial({ map: navy, roughness: 1 })));
   f.at(5.2, 0.014, -1.5).put(make.disc(1.75, 48), rug, 0, 0, 0, false).put(new THREE.TorusGeometry(1.745, 0.008, 5, 64).rotateX(-Math.PI / 2), m.matt('#1b2743'), 0, -0.004, 0, false);
@@ -61,11 +62,14 @@ export async function build(): Promise<Zone> {
   plant(b.at(8.7, 0.75, 0.75), m, 'heart', 2, '#c9704a', 1.15); plant(b.at(8.74, 0.75, 1.25), m, 'spider', 3, '#3d7fa8'); plant(b.at(8.74, 0.75, 1.8), m, 'snake', 4, '#f2efe8'); b.at(8.7, 0.75, -1.75, 0.4).model(aloe);
   for (const [w, h, x, z] of [[0.42, 0.2, 8.62, -5.3], [0.42, 0.4, 8.78, -5.3]] as const) f.box(0.2, h, w, m.satin('#1f56c4'), x, 0, z, 0.02);
   make.crate(b.at(8.66, 0, -4.35, W), m, '#2a62cf', 0.4, 0.26, 0.32);
-  // Picture books that show their fronts, on the back of the folding wall
-  f.at(2.35, 0, -5.1, E).box(1.5, 0.12, 0.34, m.oak()).box(1.5, 1.5, 0.03, m.oak(), 0, 0, -0.15);
-  for (let k = 0; k < 4; k++) { const g = b.at(2.35, 0.14 + k * 0.36, -5.1, E).at(0, 0, 0.1 - k * 0.055); g.box(1.5, 0.02, 0.1, m.oak()).box(1.5, 0.05, 0.012, m.oak('#ffe0b0'), 0, 0, 0.05); for (let i = 0; i < 6; i++) make.facing(g.at(-0.61 + i * 0.244, 0.02, 0.01), m, (i * 5 + k * 4) % 12, 0.29 - (i % 3) * 0.02, -0.2); }
-  for (const x of [-0.75, 0.75]) f.at(2.35, 0, -5.1, E).box(0.03, 1.55, 0.36, m.oak(), x);
-  b.block(2.35, -5.1, 0.4, 1.56);
+  // Picture books that show their fronts, on a low stand between classroom and library
+  const stand = b.at(2.35, 0, -4.72, E);
+  stand.box(1.5, 0.12, 0.34, m.oak()).box(1.5, 1.5, 0.03, m.oak(), 0, 0, -0.15);
+  for (let k = 0; k < 4; k++) { const g = stand.at(0, 0.14 + k * 0.36, 0.1 - k * 0.055); g.box(1.5, 0.02, 0.1, m.oak()).box(1.5, 0.05, 0.012, m.oak('#ffe0b0'), 0, 0, 0.05); for (let i = 0; i < 6; i++) make.facing(g.at(-0.61 + i * 0.244, 0.02, 0.01), m, (i * 5 + k * 4) % 12, 0.29 - (i % 3) * 0.02, -0.2); }
+  for (const x of [-0.75, 0.75]) stand.box(0.03, 1.55, 0.36, m.oak(), x);
+  stand.at(0, 0, -0.166, N).box(1.4, 1.2, 0.006, m.matt('#d9b98a'), 0, 0.25);
+  for (let i = 0; i < 4; i++) stand.at(-0.51 + i * 0.34, 0.86 + (i % 2) * 0.06, -0.1705, N, 0, (r() - 0.5) * 0.1).put(sheet(0.29, 0.365, print.drawn(16 + i)), m.art, 0, 0, 0, false);
+  b.block(2.35, -4.72, 0.4, 1.56);
   make.sorting(b.at(2.95, 0, 0.75, E + 0.0), m, duck); b.block(2.95, 0.75, 0.42, 1.55);
 
   // Reading steps with cushions, the highest place of the room
@@ -81,9 +85,9 @@ export async function build(): Promise<Zone> {
   for (const [x, z, turn, c] of [[5.2, 6.22, 0.15, 0], [5.72, 6.24, -0.12, 4], [6.2, 6.2, 0.3, 3]] as const) make.cushion(b.at(x, top + 0.2, z, turn, 1.25), m, colors[c]!, 0.44);
   make.open(b.at(6.7, 0.8, 4.1, 0.4), m, 2, 0.42, 0.29, '#6f4a92'); make.lying(b.at(5.3, 1.2, 5.0, 0.5), m, 30); make.lying(b.at(5.31, 1.22, 5.0, 0.2), m, 9, 0.18, 0.25);
   // Small shelf on the platform; behind it the first feather
-  make.openShelf(b.at(7.2, top, 5.82, W), m, 2, 2, 0.42, 0.36, 0.3); b.block(7.2, 5.82, 0.36, 0.92);
-  for (const k of [0, 1]) for (const i of [0, 1]) make.shelfful(b.at(7.2, top + 0.085 + k * 0.36, 5.82, W).at(-0.4 + i * 0.42, 0, -0.12), m, 0.38, 0.29, 900 + k * 2 + i, 0.2);
-  b.at(7.2, top + 0.81, 5.7, 0, 0, 0, 0.9).model(aloe);
+  make.openShelf(b.at(7.95, top, 5.47, N), m, 2, 2, 0.42, 0.36, 0.3); b.block(7.95, 5.47, 0.92, 0.34);
+  for (const k of [0, 1]) for (const i of [0, 1]) make.shelfful(b.at(7.95, top + 0.085 + k * 0.36, 5.47, N).at(-0.4 + i * 0.42, 0, -0.12), m, 0.38, 0.29, 900 + k * 2 + i, 0.2);
+  b.at(8.2, top + 0.81, 5.47, 0, 0, 0, 0.9).model(aloe); make.facing(b.at(7.75, top + 0.81, 5.5, N + 0.2), m, 9, 0.27);
   f.at(6.0, 3.1, Z - 0.014, N).put(sheet(0.86, 0.78, print.WORM), m.posters, 0, 0, 0, false);
 
   // Little reading house next to the steps
@@ -93,15 +97,14 @@ export async function build(): Promise<Zone> {
   make.cushion(b.at(hut.x - 0.3, 0.09, hut.z + 0.42, 0.3), m, '#f0b323', 0.55, 0.2); make.cushion(b.at(hut.x + 0.32, 0.26, hut.z + 0.55, -0.1, 1.2), m, '#24406e', 0.5, 0.18); make.cushion(b.at(hut.x + 0.25, 0.08, hut.z + 0.2, 0.7), m, '#2f8f86', 0.45, 0.17);
   f.at(hut.x, 0.012, hut.z).put(make.disc(0.62, 28), m.matt('#d9675a'), 0, 0, 0, false);
 
-  // ---- Folding wall between classroom and library, as in the photo of 1975 ----
-  const fold: [number, number][] = [[1.95, -Z], [2.06, -5.72], [1.84, -4.94], [2.0, -4.2]];
-  for (let i = 0; i < 3; i++) {
-    const [ax, az] = fold[i]!, [bx, bz] = fold[i + 1]!, wide = Math.hypot(bx - ax, bz - az), g = b.at((ax + bx) / 2, 0.03, (az + bz) / 2, Math.atan2(bx - ax, bz - az) + W);
-    g.put(slab(wide - 0.02, 2.75, 0.05, 0.006, 0.4), m.matt('#33473f'), 0, 1.375, 0).box(wide - 0.02, 0.05, 0.062, m.steel('#8d9296'), 0, 2.74).box(wide - 0.02, 0.05, 0.062, m.steel('#8d9296'), 0, 0);
-    for (let k = 0; k < 2; k++) g.at((k - 0.5) * 0.34, 1.62 + (i % 2) * 0.05, -0.027, N + (r() - 0.5) * 0.0, 0, (r() - 0.5) * 0.08).put(sheet(0.27, 0.34, print.drawn(16 + ((i * 2 + k) % 4))), m.art, 0, 0, 0, false);
+  // ---- Folding wall between classroom and library as in the photo of 1975, pushed together: today it is one large room ----
+  const PANEL = 0.8, LEAN = 1.25, pack = PANEL * Math.cos(LEAN), sage = m.matt('#7f9a8b');
+  for (let i = 0; i < 4; i++) {
+    const g = b.at(1.95, 0.03, -Z + 0.05 + (i + 0.5) * pack, (i % 2 ? -1 : 1) * (E - LEAN));
+    g.put(slab(PANEL + 0.02, H - 0.09, 0.05, 0.006, 0.4), sage, 0, (H - 0.09) / 2, 0); for (const y of [0, H - 0.14]) g.box(PANEL + 0.02, 0.05, 0.062, m.steel('#8d9296'), 0, y);
+    if (i === 3) for (const k of [0, 1]) g.at(k ? 0.05 : -0.04, 1.35 + k * 0.52, 0.028, 0, 0, k ? 0.05 : -0.04).put(sheet(0.34, 0.43, print.drawn(17 + k * 2)), m.art, 0, 0, 0, false);
   }
-  f.box(0.1, 0.07, 2.35, m.steel('#8d9296'), 1.95, 2.8, -Z + 1.17); b.block(1.95, -5.35, 0.3, 2.35);
-  f.box(0.09, H - 2.87, 2.35, m.matt('#e6e2d8'), 1.95, 2.87, -Z + 1.17);
+  f.box(0.1, 0.034, 2 * Z, m.steel('#8d9296'), 1.95, H - 0.034); b.block(1.95, -Z + 0.5, PANEL, 1.0);
 
   // ---- English corner: the school bus made of cardboard ----
   make.bus(b.at(BUS_AT.x, 0, BUS_AT.z), m);
@@ -178,7 +181,6 @@ export async function build(): Promise<Zone> {
 
   // ---- Maths corner ----
   make.abacus(b.at(west + 0.32, 0, 4.35, E), m); b.block(west + 0.3, 4.35, 0.52, 1.62);
-  f.at(west + 0.014, 2.62, 4.35, E).put(sheet(1.3, 0.76, print.HUNDRED), m.posters, 0, 0, 0, false);
   f.at(-7.3, 1.72, Z - 0.014, N).put(sheet(1.12, 1.12, print.HUNDRED), m.posters, 0, 0, 0, false); f.at(-6.05, 1.72, Z - 0.014, N).put(sheet(1.05, 1.12, print.TIMES), m.posters, 0, 0, 0, false);
   make.table(b.at(-7.1, 0, 6.02), m, 1.36, 0.6, 0.62); b.block(-7.1, 6.05, 1.4, 0.7); make.solids(b.at(-7.1, 0.62, 6.05, N), m);
   make.die(b.at(-5.75, 0, 5.95, 0.35), m, 0.42, [4, 2, 0, 5, 3]); make.die(b.at(-5.3, 0, 6.15, -0.3), m, 0.32, [1, 5, 3, 0, 2]); b.block(-5.6, 6.05, 0.95, 0.6);
@@ -195,7 +197,7 @@ export async function build(): Promise<Zone> {
   plant(b.at(1.45, 0, 6.12), m, 'rubber', 7, '#e9e4d8'); b.block(1.45, 6.15, 0.5, 0.6);
   f.at(3.45, 2.72, Z - 0.014, N).put(sheet(1.1, 0.545, print.WELCOME), m.posters, 0, 0, 0, false);
   f.at(west + 0.014, 1.75, -5.55, E).put(sheet(0.9, 1.125, print.RULES), m.posters, 0, 0, 0, false);
-  f.at(2.55, 1.86, -5.1, E).put(sheet(0.6, 0.75, print.ARTICLES), m.posters, -0.35, 0.3, -0.52, false);
+  f.at(7.75, 2.98, -Z + 0.014).put(sheet(0.66, 0.825, print.ARTICLES), m.posters, 0, 0, 0, false);
 
   b.weld(light);
 
@@ -206,9 +208,9 @@ export async function build(): Promise<Zone> {
   const orbit = planets(b, -4.7, 3.35, -0.7);
   const specks = dust(b);
 
-  b.feather('grund-1', 8.15, 2.25, 6.05); // extreme point: highest and furthest corner of the reading steps, behind the small shelf
-  b.feather('grund-2', BUS_AT.x - 0.55, 0.95, BUS_AT.z - 0.3); // blocked view: at the front of the bus, the way in is on the side nobody sees from the door
-  b.feather('grund-3', 2.98, 0.86, -Z + 0.22); // out of place: a rubber duck has moved in between the books
+  b.feather('grund-1', 8.05, top + 0.4, 6.05); // extreme point: highest and furthest corner of the reading steps, behind the small shelf
+  b.feather('grund-2', BUS_AT.x - 0.5, 0.42, BUS_AT.z + 0.28); // blocked view: on the floor of the bus behind its side wall, the way in is at the back
+  b.feather('grund-3', 2.7, 0.86, -Z + 0.2); // out of place: a rubber duck has moved in between the books
 
   const zone: Zone = {
     id: 'grund', group: b.group, bounds: { x0: b.ox - X, x1: b.ox + X, z0: -Z, z1: Z }, height: H, boxes: b.boxes, walls: [], posts: [], finds: b.finds,
@@ -225,7 +227,7 @@ export async function build(): Promise<Zone> {
   };
   const leave = floating(t('leave'), 0.32, { background: '#2f7a4d' }); leave.position.set(0, 2.95, Z - 0.5); b.group.add(leave);
   const places: Record<string, { at: [number, number]; sign: [number, number, number]; color: string }> = {
-    'grund-math': { at: [-6.9, 4.2], sign: [-8.2, 2.32, 4.35], color: '#c8402f' },
+    'grund-math': { at: [-6.9, 4.2], sign: [-8.2, 2.45, 4.35], color: '#c8402f' },
     'grund-deutsch': { at: [5.2, -1.5], sign: [5.2, 2.0, -3.4], color: '#1d5fa8' },
     'grund-english': { at: [-0.85, -3.2], sign: [-0.6, 2.25, -4.4], color: '#2f7a4d' },
   };

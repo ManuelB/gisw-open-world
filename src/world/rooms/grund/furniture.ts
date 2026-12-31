@@ -23,7 +23,7 @@ export async function surfaces() {
   const ribbed = lit(new THREE.MeshStandardMaterial({ map: felt.map, bumpMap: felt.bump, bumpScale: 1.5, roughness: 0.95 }));
   Object.assign(ribbed.userData, { metres: 0.09, upright: true });
   return {
-    beech: (tint = '#fff0d6') => skin(beechWood, tint), oak: (tint = '#ffe2bd') => skin(oakWood, tint),
+    beech: (tint = '#f6f0d4') => skin(beechWood, tint), oak: (tint = '#ffe2bd') => skin(oakWood, tint),
     matt: (tint: string) => skin(plain, tint, 0.85), satin: (tint: string) => skin(plain, tint, 0.42), gloss: (tint: string) => skin(plain, tint, 0.16), steel: (tint = '#c9ced2') => skin(steel, tint),
     leaf: (tint: string) => skin(leafy, tint, 0.45), red: skin(ribbed, '#b23a34'), ribbed: (tint: string) => skin(ribbed, tint),
     books: skin(paper(print.books())), papers: skin(paper(print.papers())), posters: skin(paper(print.posters())), art: skin(paper(print.art())),
@@ -184,7 +184,7 @@ export function tribune(f: Frame, m: Surfaces, w: number, steps: { z0: number; z
 /** Cuts flat parts along a grid, so that the baked light has enough points and lies evenly on them */
 export function split(source: THREE.BufferGeometry, step: number): THREE.BufferGeometry {
   type V = number[]; // position, normal, uv
-  const g = source.index ? source.toNonIndexed() : source, p = g.attributes.position!, n = g.attributes.normal!, t = g.attributes.uv!, position: number[] = [], normal: number[] = [], uv: number[] = [];
+  const g = source.index ? source.toNonIndexed() : source, p = g.attributes.position!, n = g.attributes.normal!, t = g.attributes.uv!, position: number[] = [], normal: number[] = [], uv: number[] = [], cells = new Map<string, V[][]>();
   /** The part of a polygon on one side of a plane */
   const clip = (list: V[], axis: number, at: number, side: number): V[] => list.flatMap((a, i) => {
     const b = list[(i + 1) % list.length]!, da = (a[axis]! - at) * side, db = (b[axis]! - at) * side, out: V[] = da >= 0 ? [a] : [];
@@ -194,12 +194,24 @@ export function split(source: THREE.BufferGeometry, step: number): THREE.BufferG
   for (let i = 0; i < p.count; i += 3) {
     let pieces: V[][] = [[0, 1, 2].map((k) => [p.getX(i + k), p.getY(i + k), p.getZ(i + k), n.getX(i + k), n.getY(i + k), n.getZ(i + k), t.getX(i + k), t.getY(i + k)])];
     for (let axis = 0; axis < 3; axis++) pieces = pieces.flatMap((piece) => {
-      const values = piece.map((v) => v[axis]!), from = Math.floor(Math.min(...values) / step + 0.02), to = Math.ceil(Math.max(...values) / step - 0.02), parts: V[][] = [];
+      const values = piece.map((v) => v[axis]!), from = Math.floor(Math.min(...values) / step + 1e-4), to = Math.ceil(Math.max(...values) / step - 1e-4), parts: V[][] = [];
       let rest = piece;
       for (let k = from + 1; k < to; k++) { const part = clip(rest, axis, k * step, -1); if (part.length > 2) parts.push(part); rest = clip(rest, axis, k * step, 1); }
       return rest.length > 2 ? [...parts, rest] : parts;
     });
-    for (const piece of pieces) for (let k = 1; k < piece.length - 1; k++) for (const v of [piece[0]!, piece[k]!, piece[k + 1]!]) { position.push(...v.slice(0, 3)); normal.push(...v.slice(3, 6)); uv.push(...v.slice(6)); }
+    for (const piece of pieces) {
+      const middle = [0, 1, 2].map((k) => piece.reduce((sum, v) => sum + v[k]!, 0) / piece.length), key = [...middle.map((v) => Math.floor(v / step)), ...piece[0]!.slice(3, 6).map((v) => Math.round(v * 9)), Math.round(piece[0]![2]! * 1000)].join();
+      if (cells.has(key)) cells.get(key)!.push(piece); else cells.set(key, [piece]);
+    }
+  }
+  const put = (piece: V[]) => { for (let k = 1; k < piece.length - 1; k++) for (const v of [piece[0]!, piece[k]!, piece[k + 1]!]) { position.push(...v.slice(0, 3)); normal.push(...v.slice(3, 6)); uv.push(...v.slice(6)); } };
+  const area = (piece: V[]) => Math.abs(piece.reduce((sum, a, i) => { const c = piece[(i + 1) % piece.length]!; return sum + a[0]! * c[1]! - c[0]! * a[1]!; }, 0)) / 2;
+  for (const pieces of cells.values()) {
+    const [, , z, nx, ny, nz] = pieces[0]![0]! as [number, number, number, number, number, number];
+    if (Math.abs(nz) < 0.99 || pieces.reduce((sum, piece) => sum + area(piece), 0) < step * step * 0.999) { pieces.forEach(put); continue; }
+    // Whole cell of a flat front: one clean square instead of splinters
+    const all = pieces.flat(), x0 = Math.min(...all.map((v) => v[0]!)), y0 = Math.min(...all.map((v) => v[1]!)), square = [[x0, y0], [x0 + step, y0], [x0 + step, y0 + step], [x0, y0 + step]].map(([x, y]) => [x!, y!, z, nx, ny, nz, 0, 0]);
+    put(nz > 0 ? square : square.reverse());
   }
   return mergeVertices(shape(position, normal, Array.from({ length: position.length / 3 }, (_, i) => i), uv), 0.0005);
 }
@@ -244,12 +256,12 @@ export function openShelf(f: Frame, m: Surfaces, columns: number, rows: number, 
   const beech = m.beech(), w = columns * cw, h = rows * ch + 0.06;
   for (let i = 0; i <= columns; i++) f.box(0.024, h, deep, beech, -w / 2 + i * cw, 0, 0, 0.004);
   for (let k = 0; k <= rows; k++) f.box(w - 0.024, 0.024, deep - 0.004, beech, 0, 0.05 + k * ch - (k ? 0.012 : 0), 0, 0.003);
-  f.box(w - 0.03, 0.05, deep - 0.05, m.matt('#5a4a38'), 0, 0, -0.01).put(sheet(w, h, undefined, columns, rows), m.beech('#efe0c4'), 0, h / 2, -deep / 2 + 0.004, false);
+  f.box(w - 0.03, 0.05, deep - 0.05, m.matt('#5a4a38'), 0, 0, -0.01).put(sheet(w, h, undefined, columns * 2, rows * 2), m.beech('#efe0c4'), 0, h / 2, -deep / 2 + 0.004, false);
   f.put(slab(w + 0.04, 0.03, deep + 0.03, 0.006), beech, 0, h + 0.01, 0);
 }
 /** White cupboard doors with bow handles in a yellow wooden frame, as behind the tables in the photo */
 export function cupboard(f: Frame, m: Surfaces, doors: number, dw: number, h: number, deep: number): void {
-  const w = doors * dw + 0.1, yellow = m.beech('#ffc65c'), white = m.satin('#f3f2ee');
+  const w = doors * dw + 0.1, yellow = m.beech('#ffd68c'), white = m.satin('#f3f2ee');
   f.box(w, h, deep, yellow, 0, 0, 0, 0.006);
   for (let i = 0; i < doors; i++) for (const [y, dh] of [[0.12, h * 0.6], [0.14 + h * 0.6, h * 0.4 - 0.2]] as const) {
     const x = -w / 2 + 0.05 + (i + 0.5) * dw, side = i % 2 ? -1 : 1;
@@ -332,18 +344,23 @@ export function bus(f: Frame, m: Surfaces): void {
     f.at(hood / 2 + 0.05, 0.735, s * (wide / 2 + 0.004), s > 0 ? 0 : Math.PI).put(sheet(0.52, 0.156, print.PLATE), m.papers, 0, 0, 0, false);
     for (const wx of [x0 + 0.24, long / 2 - 0.52]) f.at(wx, 0.215, s * (wide / 2 - 0.02)).put(new THREE.CylinderGeometry(0.215, 0.215, 0.09, 24).rotateX(Math.PI / 2), black).put(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 16).rotateX(Math.PI / 2), m.satin('#cfcfcf')).put(new THREE.CylinderGeometry(0.03, 0.03, 0.115, 8).rotateX(Math.PI / 2), m.satin('#d8362c'));
   }
-  f.put(slab(long - hood, t, wide - 0.05, 0.004, 0.4), yellow, hood / 2, high - 0.02, 0);
+  // Open at the top, so that the driver can be seen: a piece of roof in front, strips behind
+  f.put(slab(0.42, t, wide - 0.05, 0.004, 0.4), yellow, x0 + 0.23, high - 0.02, 0);
+  for (const i of [1, 2, 3]) f.put(slab(0.1, t, wide - 0.05, 0.004, 0.4), yellow, x0 + 0.07 + i * 0.52, high - 0.02, 0);
+  f.put(slab(0.22, t, wide - 0.05, 0.004, 0.4), yellow, long / 2 - 0.16, high - 0.02, 0);
   // Front with windscreen, bonnet, grille and lamps
   f.box(t, 0.9, wide - 0.05, yellow, x0 + 0.015, 0.14).box(t, 0.42, wide - 0.05, yellow, x0 + 0.015, 1.5);
   for (const z of [-wide / 2 + 0.06, 0, wide / 2 - 0.06]) f.box(t, 0.5, z ? 0.08 : 0.04, yellow, x0 + 0.015, 1.02, z);
-  f.put(slab(hood + 0.02, 0.66, wide - 0.18, 0.05, 0.3), yellow, x0 - hood / 2 + 0.02, 0.5, 0);
+  f.put(slab(hood + 0.02, 0.66, wide - 0.18, 0.05, 0.3), yellow, x0 - hood / 2, 0.5, 0);
   const nose = x0 - hood + 0.01;
   f.box(0.02, 0.3, 0.7, black, nose - 0.005, 0.42); for (let i = 0; i < 4; i++) f.box(0.012, 0.022, 0.64, m.satin('#cfcfcf'), nose - 0.018, 0.47 + i * 0.06);
   for (const s of [-1, 1]) f.at(nose, 0.57, s * 0.5).put(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 18).rotateZ(Math.PI / 2), m.gloss('#fff6cf')).put(new THREE.TorusGeometry(0.088, 0.012, 6, 18).rotateY(Math.PI / 2), black, -0.012);
   f.box(0.07, 0.11, wide - 0.06, black, nose - 0.02, 0.19, 0, 0.02);
   for (const [z, c] of [[-0.5, '#e0402f'], [-0.32, '#f0a01c'], [0.32, '#f0a01c'], [0.5, '#e0402f']] as const) f.at(x0 - 0.012, 1.71, z).put(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 14).rotateZ(Math.PI / 2), m.gloss(c));
+  const octagon = new THREE.CircleGeometry(0.162, 8, Math.PI / 8), [su, sv, sw, sh] = print.STOP, at = octagon.attributes.uv!;
+  for (let i = 0; i < at.count; i++) at.setXY(i, su + at.getX(i) * sw, 1 - sv - sh + at.getY(i) * sh);
   // Stop sign on its arm, steering wheel, seats made of boxes
-  f.at(x0 + 0.02, 0.98, wide / 2 + 0.16).put(new THREE.CylinderGeometry(0.17, 0.17, 0.012, 8, 1).rotateY(Math.PI / 8).rotateX(Math.PI / 2).rotateY(-Math.PI / 2), m.satin('#c8261f')).at(-0.008, 0, 0, -Math.PI / 2).put(sheet(0.3, 0.3, print.STOP), m.papers, 0, 0, 0, false);
+  f.at(x0 + 0.02, 0.98, wide / 2 + 0.16).put(new THREE.CylinderGeometry(0.17, 0.17, 0.012, 8, 1).rotateY(Math.PI / 8).rotateX(Math.PI / 2).rotateY(-Math.PI / 2), m.satin('#c8261f')).at(-0.008, 0, 0, -Math.PI / 2).put(octagon, m.papers, 0, 0, 0, false);
   f.at(x0 + 0.2, 0.92, 0.3, 0, 0, 0.5).put(new THREE.TorusGeometry(0.16, 0.017, 6, 20).rotateX(Math.PI / 2), black).put(new THREE.CylinderGeometry(0.016, 0.016, 0.32, 6), black, 0, -0.16, 0).box(0.3, 0.014, 0.03, black);
   f.box(0.3, 0.34, 0.4, card, x0 + 0.62, 0, 0.42, 0.01).box(0.06, 0.4, 0.4, card, x0 + 0.77, 0.32, 0.42, 0.01);
   f.box(0.3, 0.34, 0.36, card, x0 + 1.25, 0, 0.5, 0.01).box(0.06, 0.4, 0.36, card, x0 + 1.4, 0.32, 0.5, 0.01);

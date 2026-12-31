@@ -8,7 +8,7 @@ export const X = 9, Z = 6.5, H = 4.2, TOP = 4.58, SILL = 3.42;
 /** Direction of the sun and the coffers that are open to the sky, as [column, row] */
 export const SUN: [number, number, number] = [62, 50, 21];
 export const SKYLIGHTS: [number, number][] = [[7, 3], [7, 4], [4, 3], [5, 5]];
-const NX = 10, NZ = 7, CX = (2 * X) / NX, CZ = (2 * Z) / NZ, ATLAS = 512;
+const NX = 10, NZ = 7, CX = (2 * X) / NX, CZ = (2 * Z) / NZ, ATLAS = 256;
 
 /** Floor and walls: large, plain and close to everything, so their baked light is a picture (shell.webp) and not just points. */
 export function walls(b: Room, light: THREE.Texture): void {
@@ -16,7 +16,7 @@ export function walls(b: Room, light: THREE.Texture): void {
   const rug = print.carpet(), block = print.blocks();
   for (const t of [rug.map, rug.bump, block.map, block.bump]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
   const floor = lit(new THREE.MeshStandardMaterial({ map: rug.map, bumpMap: rug.bump, bumpScale: 1.2, roughness: 0.96, lightMap: light }));
-  const wall = lit(new THREE.MeshStandardMaterial({ map: block.map, bumpMap: block.bump, bumpScale: 1.6, color: '#efe8d8', roughness: 0.75, lightMap: light }));
+  const wall = lit(new THREE.MeshStandardMaterial({ map: block.map, bumpMap: block.bump, bumpScale: 1.6, color: '#f3eee2', roughness: 0.75, lightMap: light }));
   const face = (material: THREE.Material, w: number, h: number, metres: [number, number], [px, py, pw, ph]: [number, number, number, number], at: [number, number, number], turn: [number, number], cast: boolean) => {
     const geometry = new THREE.PlaneGeometry(w, h), uv = geometry.attributes.uv!, own = new Float32Array(8);
     for (let i = 0; i < 4; i++) { own[i * 2] = (px + 0.5 + uv.getX(i) * (pw - 1)) / ATLAS; own[i * 2 + 1] = (py + 0.5 + (1 - uv.getY(i)) * (ph - 1)) / ATLAS; uv.setXY(i, (uv.getX(i) * w) / metres[0], (uv.getY(i) * h) / metres[1]); }
@@ -25,16 +25,16 @@ export function walls(b: Room, light: THREE.Texture): void {
     mesh.rotation.set(turn[0], turn[1], 0);
     mesh.userData = { live: true, shell: [px, py, pw, ph] };
   };
-  face(floor, 2 * X, 2 * Z, [1, 1], [0, 0, 476, 344], [0, 0, 0], [-Math.PI / 2, 0], false);
-  face(wall, 2 * X, H, [0.8, 0.8], [0, 346, 300, 70], [0, H / 2, -Z], [0, 0], true);
-  face(wall, 2 * X, H, [0.8, 0.8], [0, 418, 300, 70], [0, H / 2, Z], [0, Math.PI], true);
-  face(wall, 2 * Z, H, [0.8, 0.8], [302, 346, 210, 70], [-X, H / 2, 0], [0, Math.PI / 2], true);
+  face(floor, 2 * X, 2 * Z, [1, 1], [0, 0, 238, 172], [0, 0, 0], [-Math.PI / 2, 0], false);
+  face(wall, 2 * X, H, [0.8, 0.8], [0, 173, 150, 40], [0, H / 2, -Z], [0, 0], true);
+  face(wall, 2 * X, H, [0.8, 0.8], [0, 214, 150, 40], [0, H / 2, Z], [0, Math.PI], true);
+  face(wall, 2 * Z, H, [0.8, 0.8], [151, 173, 105, 40], [-X, H / 2, 0], [0, Math.PI / 2], true);
 }
 
 /** Coffered concrete ceiling, painted white, as in the whole school. Some coffers hold light panels, some are open to the sky. */
 export function ceiling(b: Room, m: Surfaces): void {
-  const white = m.matt('#eceae4'), panel = m.matt('#dedbd3'), f = b.at();
-  const glow = lit(new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff4e0', emissiveIntensity: 6 }));
+  const white = m.matt('#eceae4'), f = b.at();
+  const glow = lit(new THREE.MeshStandardMaterial({ color: '#000', emissive: '#fff4e0', emissiveIntensity: 9 }));
   const quad = (points: [number, number, number][], on: Skin, n: number, cast = true) => { // a, b, c, d; divided n times between a-b and d-c
     const [p, q, r, s] = points.map((v) => new THREE.Vector3(...v)) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3], normal = q.clone().sub(p).cross(s.clone().sub(p)).normalize(), position: number[] = [], index: number[] = [];
     for (let i = 0; i <= n; i++) position.push(...p.clone().lerp(q, i / n).toArray(), ...s.clone().lerp(r, i / n).toArray());
@@ -45,15 +45,24 @@ export function ceiling(b: Room, m: Surfaces): void {
     const x = -X + (i + 0.5) * CX, z = -Z + (k + 0.5) * CZ, open = SKYLIGHTS.some(([a, c]) => a === i && c === k), lamp = !open && (i + 2 * k) % 4 === 1;
     // Rings from the middle of the ribs up to the panel: half width, half depth, height
     const rings: [number, number, number][] = [[CX / 2, CZ / 2, H], [CX / 2 - 0.09, CZ / 2 - 0.09, H], [CX / 2 - 0.12, CZ / 2 - 0.12, H + 0.03], [CX / 2 - 0.25, CZ / 2 - 0.25, TOP - 0.05]];
-    if (lamp || open) rings.push([0.56, 0.56, TOP - 0.05], [0.54, 0.54, TOP + (open ? 0.12 : 0.03)]); else rings.push([CX / 2 - 0.3, CZ / 2 - 0.3, TOP - 0.05], [CX / 2 - 0.3, CZ / 2 - 0.3, TOP]);
+    if (lamp || open) rings.push([0.56, 0.56, TOP - 0.05], [0.54, 0.54, TOP + (open ? 0.12 : 0.03)]);
     for (let r = 0; r + 1 < rings.length; r++) {
       const [w0, d0, y0] = rings[r]!, [w1, d1, y1] = rings[r + 1]!;
       for (const [ax, az, bx, bz] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]] as const) quad([[x + ax * w0, y0, z + az * d0], [x + bx * w0, y0, z + bz * d0], [x + bx * w1, y1, z + bz * d1], [x + ax * w1, y1, z + az * d1]], white, r > 2 ? 1 : 2);
     }
     const [w, d, y] = rings[rings.length - 1]!;
-    if (!open) quad([[x - w, y, z - d], [x + w, y, z - d], [x + w, y, z + d], [x - w, y, z + d]], lamp ? skin(glow, '#fff') : panel, 1);
+    if (!open) quad([[x - w, y, z - d], [x + w, y, z - d], [x + w, y, z + d], [x - w, y, z + d]], lamp ? skin(glow, '#fff') : white, lamp ? 1 : 2);
     else for (const [ox, oz, bw, bd] of [[0, 0, 0.035, 1.08], [0, 0, 1.08, 0.035]] as const) f.box(bw, 0.05, bd, m.satin('#23282d'), x + ox, y - 0.06, z + oz);
   }
+  // Seen from outside: roof and outer walls. Without them the sun would creep in along the edges.
+  const plain = (w: number, h: number, d: number, x: number, y: number, z: number) => f.put(slab(w, h, d, 0, 99), white, x, y + h / 2, z), high = TOP + 0.125, side = 0.56, last = SKYLIGHTS.map(([i, k]) => [-X + (i + 0.5) * CX, -Z + (k + 0.5) * CZ, k] as const);
+  for (let k = 0; k < NZ; k++) {
+    const z = -Z + (k + 0.5) * CZ, holes = last.filter((h) => h[2] === k).map((h) => h[0]).sort((a, c) => a - c), stops = [-X - 0.4, ...holes.flatMap((x) => [x - side, x + side]), X + 0.4];
+    for (let i = 0; i < stops.length; i += 2) plain(stops[i + 1]! - stops[i]!, 0.03, CZ, (stops[i]! + stops[i + 1]!) / 2, high, z);
+    for (const x of holes) for (const s of [-1, 1]) plain(2 * side, 0.03, CZ / 2 - side, x, high, z + s * (CZ / 4 + side / 2));
+  }
+  for (const s of [-1, 1]) plain(2 * X + 0.8, high + 0.3, 0.2, 0, -0.2, s * (Z + 0.14));
+  plain(0.2, high + 0.3, 2 * Z + 0.4, -X - 0.14, -0.2, 0);
   // Sprinkler pipes below the ribs
   const iron = m.satin('#3b3f43');
   for (const x of [-X + 3 * CX, -X + 8 * CX]) f.put(new THREE.CylinderGeometry(0.032, 0.032, 2 * Z, 10).rotateX(Math.PI / 2), iron, x, H - 0.07, 0);
