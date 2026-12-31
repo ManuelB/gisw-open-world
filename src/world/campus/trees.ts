@@ -185,7 +185,8 @@ export function leafMaterial(far = 0): THREE.MeshStandardMaterial {
           vFade = max(vFade, max(1. - smoothstep(1.6, 4.2, cover), (1. - smoothstep(5.5, 7., cover)) * (1. - smoothstep(.9, 2.2, off))) * .94);
         #endif`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; varying float vLeaf;')
-      .replace('#include <map_fragment>', `if (vFade > .01 && vFade > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
+      .replace('#include <map_fragment>', `float thin = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))); // cards seen from the side look like stripes
+        float gone = max(vFade, vLeaf * (1. - smoothstep(.06, .34, thin)) * .97); if (gone > .01 && gone > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
         vec4 leaf = texture2D(map, vMapUv); vec2 px = fwidth(vMapUv) * vec2(2048., 1024.); leaf.a *= 1. + max(0., .5 * log2(max(dot(px, px), 1.))) * .3; diffuseColor *= leaf;`)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       // The sun shines through the leaves

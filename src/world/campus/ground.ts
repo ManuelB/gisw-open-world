@@ -101,7 +101,7 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   // Kindergarten: soft green floor, blue paths, tan rubber mulch
   area(KIGA_TERRACE, COLORS.rubber, GRAIN);
   area([[-81.2, 4.6], [-74, 3.4], [-70.6, 15], [-69, 26], [-65.4, 32.4], [-77, 35.6], [-81.4, 24], [-83.4, 13]], COLORS.tan, LOOSE); line([[-44, 15], [-42.4, 26], [-43.6, 34], [-49.4, 38], [-55.6, 34.6], [-58.4, 26]], 1.8, COLORS.blue, GRAIN);
-  for (const p of PLATFORMS.slice(0, 1)) area(p.ring, COLORS.concrete, GRAIN);
+  for (const p of PLATFORMS) if (p.ring !== KIGA_TERRACE) area(p.ring, COLORS.concrete, GRAIN);
   area([[-46.2, -9.4], [-60.9, -6.2], [-61.6, -12], [-47, -15]], COLORS.pavers, PAVERS); area([[-41.6, 14.4], [-46.2, -9.2], [-44.8, -9.6], [-40.2, 15]], COLORS.mulch, LOOSE);
   // Large plates have joints
   const joints = (ringOf: Point[], angle: number, step: number, style = 'rgba(60,50,40,0.34)') => {

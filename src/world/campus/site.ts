@@ -5,7 +5,7 @@ import type { Point } from '../kit';
 import { line, type Signs } from './facade';
 import { type Looks, TONE } from './looks';
 import { arc, fine, miters, nearest, shift, smooth, type Mold, type V3 } from './mold';
-import { CIRCLE, KIGA_TERRACE, PLAN, PLAZA_Y, RAMP, ring, STAIRS, type Stairs, steps, TREES, WALLS } from './plan';
+import { CIRCLE, COURT_Y, KIGA_TERRACE, LANDING, LEVEL1, PLAN, PLAZA, PLAZA_Y, RAMP, ring, STAIRS, type Stairs, steps, TREES, WALLS } from './plan';
 import type { Relief } from './relief';
 
 /** What people cannot walk through. `fences`: lines, `blocks`: turned rectangles */
@@ -13,6 +13,12 @@ export interface Solid { fence(path: Point[], closed?: boolean): void; block(x: 
 export interface Site { m: Mold; L: Looks; R: Relief; signs: Signs; solid: Solid }
 
 /** Strip that follows the ground */
+/** Surfaces of the places that were built up, with a wall below their edges */
+export function floors({ m, L, R }: Pick<Site, 'm' | 'L' | 'R'>, material: THREE.Material): void {
+  for (const [ring, y] of [[PLAZA, PLAZA_Y], [LANDING, LEVEL1 - 0.02], [KIGA_TERRACE, COURT_Y]] as const) { m.cap(material, '#fff', ring, y); m.sweep(L.brick, TONE.brick, [...ring], [[0, y - 2.2], [0, y]], { closed: true }); }
+  const line = fine(RAMP, 1.5), off = miters(line, false), at = (i: number, s: number, down = 0): V3 => { const x = line[i]![0] + off[i]![0] * s, z = line[i]![1] + off[i]![1] * s; return [x, R.floor(line[i]![0], line[i]![1]) - down, z]; };
+  for (let i = 0; i < line.length - 1; i++) m.quad(material, '#fff', at(i, 0.95), at(i + 1, 0.95), at(i + 1, -0.95), at(i, -0.95));
+}
 export function strip({ m, L, R }: Pick<Site, 'm' | 'L' | 'R'>, path: Point[], width: number, color: string, o: { closed?: boolean; lift?: number; step?: number } = {}): void {
   const { closed = false, lift = 0.012, step = 1 } = o, p = fine(path, step, closed), off = miters(p, closed), n = p.length;
   const at = (i: number, s: number): V3 => { const x = p[i]![0] + off[i]![0] * s, z = p[i]![1] + off[i]![1] * s; return [x, R.floor(x, z) + lift, z]; };
@@ -88,8 +94,8 @@ export const bench = ({ m, L, R, solid }: Site, x: number, z: number, yaw: numbe
 const bin = ({ m, L, R, solid }: Site, x: number, z: number, color = '#2f3a36') => { const y = R.floor(x, z); m.lathe(L.plain, color, [[0.26, 0], [0.3, 0.85], [0.3, 0.86], [0.24, 0.98], [0.12, 1.02], [0.12, 0.96]], x, y, z, 14); solid.post(x, z, 0.32); };
 const bollard = ({ m, L, R, solid }: Site, x: number, z: number) => { const y = R.floor(x, z); m.lathe(L.plain, '#5f696c', [[0.11, 0], [0.11, 0.86], [0.1, 0.94], [0.06, 0.99], [0.001, 1]], x, y, z, 14); m.post(L.plain, '#c9ced2', 0.114, 0.05, x, y + 0.72, z, 14); solid.post(x, z, 0.14); };
 /** Wire fence with posts */
-export function fence(s: Site, path: Point[], h: number, color: string, o: { closed?: boolean; solid?: boolean; lift?: number } = {}): void {
-  const { m, L, R, solid } = s, p = fine(path, 2.6, o.closed), n = p.length, y = p.map(([x, z]) => R.floor(x, z) + (o.lift ?? 0));
+export function fence(s: Site, path: Point[], h: number, color: string, o: { closed?: boolean; solid?: boolean; y?: number } = {}): void {
+  const { m, L, R, solid } = s, p = fine(path, 2.6, o.closed), n = p.length, y = p.map(([x, z]) => o.y ?? R.floor(x, z));
   for (let i = 0; i < n; i++) {
     const [x, z] = p[i]!; m.post(L.metal, color, 0.035, h + 0.04, x, y[i]! - 0.05, z, 6);
     if (i === n - 1 && !o.closed) continue;
@@ -152,15 +158,15 @@ export function site(s: Site): void {
     g.slab(L.plain, '#22282b', u0 - 0.05, u0 + w + 0.05, 1.05, 1.15 + h, 0.17, 0.23); m.quad(signs.material, '#ffffff', g.at(u0, 1.1, 0.24), g.at(u0 + w, 1.1, 0.24), g.at(u0 + w, 1.1 + h, 0.24), g.at(u0, 1.1 + h, 0.24), text);
   }
   for (const [path, above] of [[WALLS.parking, 0.95], [WALLS.path, 0.9]] as const) { retain(s, path, { above }); solid.fence(path); }
-  retain(s, WALLS.gap, { above: 0.9 }); solid.fence(WALLS.gap);
+  retain(s, WALLS.gap.slice(0, 2), { above: 0.9 }); solid.fence(WALLS.gap.slice(0, 2)); retain(s, WALLS.gap.slice(1), { above: 0, level: LEVEL1 - 0.45 }); // the second part is below the balcony
   // Rim of the terrace of the kindergarten, with its gate at the stairs in the west
   const rim = KIGA_TERRACE.map((p) => p), gate = nearest(STAIRS.terrace.x, STAIRS.terrace.z, rim, true), low = rim.slice(1, 42);
   let part: Point[] = [];
-  const flush = () => { if (part.length > 1) { retain(s, part, { above: 0.35, thick: 0.28, level: -1.2 }); fence(s, part, 0.9, '#3a6ea5', { lift: 0 }); } part = []; };
+  const flush = () => { if (part.length > 1) { retain(s, part, { above: 0.35, thick: 0.28, level: -1.2 }); fence(s, part, 0.9, '#3a6ea5', { y: COURT_Y + 0.42 }); } part = []; };
   for (const p of fine(low, 0.8)) { if (Math.hypot(p[0] - gate.x, p[1] - gate.z) < 1.25) flush(); else part.push(p); }
   flush();
 
-  for (const [x, z] of [[-46, -26.4], [-60, -15.5], [-49, -45], [-52.4, -62], [-36.5, -71], [-28.5, -52], [-54, -78], [-61, -98], [-39, -88], [-39, 0], [-34, 9], [-122, -34], [-126.5, -58], [-111.6, 9], [-137, -88]] as const) globeLamp(s, x, z);
+  for (const [x, z] of [[-34.6, -30.2], [-60, -15.5], [-49, -45], [-52.4, -62], [-36.5, -71], [-28.5, -52], [-54, -78], [-61, -98], [-39, -88], [-39, 0], [-34, 9], [-122, -34], [-126.5, -58], [-111.6, 9], [-137, -88]] as const) globeLamp(s, x, z);
 
   // Greentop: court lines, hoops, tables, stones, circle of friends
   for (const [x, z, yaw] of [[-27.8, -46.5, -1.78], [-30.2, -60.4, -1.78], [-47.5, -75.4, 0.25]] as const) hoop(s, x, z, yaw);
@@ -244,7 +250,7 @@ function road(s: Site): void {
   for (const [x, z, yaw, c] of [[-24.6, 9.4, 0.2, '#b9c0c6'], [-13.8, 7.4, 0.2, '#8f2f2a'], [-3, 5.2, 0.2, '#31506e'], [-95.6, 28, -1.37, '#dfe1e2'], [-94.2, 36.2, -1.37, '#3c4144'], [-92.8, 44, -1.37, '#5a7a5e'], [-112.6, 30, 1.72, '#b8443a'], [-110.4, 42.8, 1.72, '#c9cdd0'], [-66, 65.4, 0.2, '#4d5a78'], [-58, 63.8, 0.2, '#e3e3df']] as const) car(s, x, z + (yaw === 0.2 ? 1.6 : 0), yaw, c);
   welcome(s, -33, -30.6, 2.5); welcome(s, 55, -33, 1.1);
   // Signposts help new players
-  signpost(s, -40.6, -24.6, [[say('Greentop', 'Greentop'), 2.7], [say('Haupteingang', 'Main entrance'), -1.6], [say('Kindergarten', 'Kindergarten'), 0.1]]);
+  signpost(s, -37.6, -25.6, [[say('Greentop', 'Greentop'), 2.7], [say('Haupteingang', 'Main entrance'), -1.6], [say('Kindergarten', 'Kindergarten'), 0.1]]);
   signpost(s, -126.2, -33.4, [[say('Grundschule', 'Elementary school'), -2.2], [say('Spielplatz', 'Playground'), 3.4], [say('Runde Treppe', 'Round stairs'), 1.6]]);
   signpost(s, -58.5, -90.6, [[say('Turnhalle', 'Gym'), -1.75], [say('Naturwissenschaften', 'Science'), 1.7], [say('Sportplatz', 'Sports field'), 1.95]]);
 }

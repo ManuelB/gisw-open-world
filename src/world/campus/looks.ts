@@ -39,6 +39,8 @@ export async function looks(): Promise<Looks> {
   const decal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   decal.userData.noShadow = true;
   const [stone, rough] = blocks(), block = new THREE.MeshStandardMaterial({ vertexColors: true, map: stone, bumpMap: rough, bumpScale: 2.2, roughness: 0.95 });
+  // Sails right in front of the camera become transparent, so that the player stays visible
+  cloth.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (1. - smoothstep(3., 6.5, length(vViewPosition)) > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) + .04) discard;'); };
   return { brick, concrete, plain, metal, glass: windows(), holes, net, cloth, lamp, solar, decal, block };
 }
 

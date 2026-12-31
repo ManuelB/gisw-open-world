@@ -128,6 +128,13 @@ export class Relief {
           ids.forEach((id, i) => { p.push(spot[id]![0], moved[id] ? this.shape(spot[id]![0], spot[id]![1], mx, mz) : a[k + i]!, spot[id]![1]); n.push(normal[id]!.x, normal[id]!.y, normal[id]!.z); });
           index.push(first, first + 2 - half, first + 1 + half);
         }
+        // Where two walls meet, some triangles vanish. A second, lower layer closes the holes.
+        for (let v = 0; v < FINE; v++) for (let u = 0; u < FINE; u++) {
+          const o = v * w + u, ids = [o, o + 1, o + w, o + w + 1], k = (v * FINE + u) * 6, first = p.length / 3, y = Math.min(...a.subarray(k, k + 6)) - 0.05;
+          if (!ids.some((id) => moved[id])) continue;
+          for (const id of ids) { p.push(x + (id % w) * s, y, z + Math.floor(id / w) * s); n.push(0, 1, 0); }
+          index.push(first, first + 2, first + 1, first + 1, first + 2, first + 3);
+        }
       }
       group.add(geometry(p, n, index, near));
     }

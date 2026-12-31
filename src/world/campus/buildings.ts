@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import { seeded } from '../../games/questions';
 import type { Point } from '../kit';
 import { coffers, Front, type Pane, type Signs } from './facade';
@@ -14,9 +15,15 @@ function rim(m: Mold, L: Looks, ring: Point[], y0: number, y1: number, inward: n
   m.sweep(L.concrete, color, ring, [[-0.4, y0], [0, y0], [0.02, y0 + (y1 - y0) * 0.68], [-inward, y1], [-inward - 0.3, y1], [-inward - 0.3, y1 - 0.4]], { closed: true, shade: [0.75, 0.86, 1, 1, 1, 0.8] });
 }
 
+/** Lawns on the roofs of the science building and the elementary school */
+export function lawns(m: Mold, grass: THREE.Material): void {
+  m.cap(grass, '#fff', grow(SCIENCE, -0.25), SCIENCE_TOP + 0.02); m.cap(grass, '#fff', grow(ELEMENTARY, -0.25), WEST_Y + 4.14);
+}
+const SCIENCE_TOP = 9.2;
+
 /** Glass ground floor behind slanted columns, above it panels in white and three greys, windows that stick out */
 export function science(m: Mold, L: Looks, R: Relief): void {
-  const r = seeded(21), Y = PLAZA_Y, first = 5.1, top = 9.2, greys = [TONE.grey1, TONE.grey1, '#dde1e3', TONE.grey2, TONE.grey2, TONE.grey3, '#f5f6f6'];
+  const r = seeded(21), Y = PLAZA_Y, first = 5.1, top = SCIENCE_TOP, greys = [TONE.grey1, TONE.grey1, '#dde1e3', TONE.grey2, TONE.grey2, TONE.grey3, '#f5f6f6'];
   SCIENCE_WALL.forEach((_, e) => {
     const f = m.face(...edge(SCIENCE_WALL, e)), F = new Front(m, L, f), l = f.length, base = lowest(R, f.a, f.b), brick = e === 0 ? 5.5 : 0;
     // Ground floor
@@ -56,7 +63,6 @@ export function science(m: Mold, L: Looks, R: Relief): void {
   });
   m.cap(L.concrete, TONE.soffit, SCIENCE, first + 0.12, true);
   m.sweep(L.plain, '#c9cdd0', SCIENCE, [[-0.3, top + 0.22], [-0.3, top - 0.1]], { closed: true });
-  m.cap(L.plain, '#8c8a52', grow(SCIENCE, -0.3), top); // plants on the roof
 }
 
 /** Large gym: brick, a high band of windows, a light roof with solar panels */
@@ -99,7 +105,7 @@ export function hall(m: Mold, L: Looks, R: Relief): void {
   // Front of the lower gym at the pitch
   const Y = PITCH_Y, front = PITCH_FRONT;
   for (let e = 0; e < front.length - 1; e++) {
-    const f = m.face(front[e + 1]!, front[e]!), F = new Front(m, L, f), l = f.length, base = lowest(R, f.a, f.b) - 0.6, land = (u: number) => { const p = f.at(u, 0, 0.8); return R.land(p[0], p[2]); };
+    const f = m.face(front[e]!, front[e + 1]!), F = new Front(m, L, f), l = f.length, base = lowest(R, f.a, f.b) - 0.6, land = (u: number) => { const p = f.at(u, 0, 0.8); return R.land(p[0], p[2]); };
     if (e === 0) { f.rect(L.brick, TONE.brick, 0, l, base, -1.3, 0); f.slab(L.concrete, TONE.concrete, 0, l, -1.3, -1.15, -0.4, 0.06); continue; }
     if (l < 3) { f.rect(L.brick, TONE.brick, 0, l, base, -1.9, 0); continue; }
     const n = Math.max(1, Math.round(l / 3.6)), s = l / n;
@@ -112,12 +118,14 @@ export function hall(m: Mold, L: Looks, R: Relief): void {
       F.glass({ u0: p + 0.3, u1: q, y0: y + 0.95, y1: -1.85 }, { bars: cols, rows: [1.1], floor: y });
     }
   }
-  m.sweep(L.concrete, TONE.cream, [...front].slice(1).reverse(), [[-0.2, -1.95], [0.75, -1.95], [0.8, -1.7], [0.55, 0.1], [0.1, 0.1], [0.1, LEVEL1 - 0.3]], { shade: [0.7, 0.8, 1, 1, 1, 1] });
-  const deck = m.face([-103, -88.5], [-110.2, -121.6]); railing(m, L, deck, 0.2, deck.length, LEVEL1, false);
-  const north = m.face([-111.3, -123.4], [-124.2, -131.8]); railing(m, L, north, 0, north.length, LEVEL1 - 0.05, false);
+  m.sweep(L.concrete, TONE.cream, front.slice(1), [[-0.2, -1.95], [0.75, -1.95], [0.8, -1.7], [0.55, 0.1], [0.1, 0.1], [0.1, LEVEL1 - 0.3]], { shade: [0.7, 0.8, 1, 1, 1, 1] });
+  const deck = m.face([-110.2, -121.6], [-103, -88.5]); railing(m, L, deck, 0.2, deck.length, LEVEL1, false);
+  const north = m.face([-124.2, -131.8], [-111.3, -123.4]); railing(m, L, north, 0, north.length, LEVEL1 - 0.05, false);
 }
 
 /** Light stone, black windows with canopies on rods, lawn on the roof */
+/** Wall with the name of the school */
+const LETTERS = 24;
 export function elementary(m: Mold, L: Looks, R: Relief, signs: Signs): void {
   const { block } = L;
   const Y = WEST_Y, soffit = Y + 4.1;
@@ -125,7 +133,7 @@ export function elementary(m: Mold, L: Looks, R: Relief, signs: Signs): void {
     const f = m.face(...edge(ELEMENTARY, e)), F = new Front(m, L, f), l = f.length, base = lowest(R, f.a, f.b), deep = base < Y - 2, doors = F.doors(1.9);
     const holes: Pane[] = [];
     if (doors.length) holes.push({ u0: doors[0]![0] + 0.1, u1: doors[0]![1] - 0.1, y0: Y - 0.05, y1: Y + 2.95 });
-    else if (l > 5.2) { const n = Math.max(1, Math.floor((l - 1) / 4.3)), s = l / n; for (let i = 0; i < n; i++) holes.push({ u0: i * s + s / 2 - Math.min(1.75, s / 2 - 0.6), u1: i * s + s / 2 + Math.min(1.75, s / 2 - 0.6), y0: Y + 0.25, y1: Y + 3.05 }); }
+    else if (l > 5.2) { const free = e === LETTERS ? 3.6 : 0, n = Math.max(1, Math.floor((l - free - 1) / 4.3)), s = (l - free) / n; for (let i = 0; i < n; i++) holes.push({ u0: free + i * s + s / 2 - Math.min(1.75, s / 2 - 0.6), u1: free + i * s + s / 2 + Math.min(1.75, s / 2 - 0.6), y0: Y + 0.25, y1: Y + 3.05 }); }
     else if (l > 2.8 && e % 2) holes.push({ u0: l / 2 - 0.7, u1: l / 2 + 0.7, y0: Y + 0.9, y1: Y + 3.05 });
     F.wall(block, '#efeade', 0, l, Y - 0.05, soffit, holes, 0.3);
     if (deep) F.wall(block, '#e3ddd0', 0, l, base, Y - 0.05, l > 4 ? [{ u0: l / 2 - 1.4, u1: l / 2 + 1.4, y0: Y - 2.9, y1: Y - 0.9 }] : [], 0.3); else f.rect(block, '#e3ddd0', 0, l, base, Y - 0.05, 0);
@@ -142,16 +150,15 @@ export function elementary(m: Mold, L: Looks, R: Relief, signs: Signs): void {
     f.slab(L.metal, '#d9d9d5', 0, l, soffit, soffit + 0.22, -0.3, 0.07, 'lr');
   });
   m.sweep(L.concrete, TONE.white, ELEMENTARY, [[-0.3, soffit + 0.22], [-0.3, soffit - 0.12]], { closed: true });
-  m.cap(L.plain, '#7f8f48', grow(ELEMENTARY, -0.3), soffit);
   // Skylight in the lawn on the roof
   m.put(-146, soffit, -38, 0.5, () => { m.box(L.solar, '#2b3a40', 3.2, 0.9, 12, 0, 0, 0, 'b'); for (let k = 0; k < 7; k++) m.box(L.plain, '#d7d5cd', 3.3, 0.95, 0.08, 0, 0, -6 + k * 2, 'b'); });
   portal(m, L, signs, 'grund', { width: 3.4, height: 2.75, canopy: 1.8, d: -0.25 });
   // Dark metal letters on the wall to the right of the entrance
-  const f = m.face(...edge(ELEMENTARY, 24)), uv = signs.add(900, 520, (c) => {
-    const left = (text: string, y: number, size: number, width: number) => { c.font = `700 ${size}px Andika, sans-serif`; const k = width / c.measureText(text).width; c.save(); c.translate(30, y); c.scale(k, 1); c.fillStyle = '#2b2d2f'; c.textBaseline = 'middle'; c.fillText(text, 0, 0); c.restore(); };
+  const f = m.face(...edge(ELEMENTARY, LETTERS)), uv = signs.add(900, 520, (c) => {
+    const left = (text: string, y: number, size: number, width: number) => { c.font = `400 ${size}px Andika, sans-serif`; const k = width / c.measureText(text).width; c.save(); c.translate(30, y); c.scale(k, 1); c.fillStyle = '#2b2d2f'; c.textBaseline = 'middle'; c.fillText(text, 0, 0); c.lineWidth = 2.5; c.strokeStyle = '#2b2d2f'; c.strokeText(text, 0, 0); c.restore(); };
     left('GERMAN', 70, 118, 840); left('INTERNATIONAL', 172, 88, 840); left('SCHOOL', 276, 118, 840); left('WASHINGTON D.C.', 376, 82, 840);
     c.fillStyle = '#2b2d2f'; c.fillRect(30, 422, 840, 9); left('ELEMENTARY SCHOOL', 474, 78, 840);
-  }), w = 2.7, h = 1.56, u0 = 0.75, y0 = Y + 1.35;
+  }), w = 2.6, h = 1.5, u0 = 0.6, y0 = Y + 1.4;
   for (let k = 0; k < 4; k++) m.quad(signs.material, k === 3 ? '#ffffff' : '#777777', f.at(u0, y0, 0.012 + k * 0.012), f.at(u0 + w, y0, 0.012 + k * 0.012), f.at(u0 + w, y0 + h, 0.012 + k * 0.012), f.at(u0, y0 + h, 0.012 + k * 0.012), uv);
 }
 

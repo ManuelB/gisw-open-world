@@ -68,7 +68,7 @@ export const towerPoint = (i: number, angle: number, r: number): Point => { cons
 export const TOWER_STEPS = 20, TOWER_FROM = 0.42, TOWER_TO = 2.75;
 export const towerY = (angle: number) => { const n = Math.floor(((angle - TOWER_FROM) / (TOWER_TO - TOWER_FROM)) * TOWER_STEPS) + 1; return LEVEL0 + (LEVEL1 - LEVEL0) * Math.min(1, Math.max(0, n / TOWER_STEPS)); };
 
-const westEdge: Point[] = [towerPoint(1, 0, 0.9), [-116.3, -39.9], [-118.2, -47.9], [-123.8, -74.9], [-102.6, -79.85]];
+const westEdge: Point[] = [towerPoint(1, 0, 0.9), [-116.3, -39.9], [-118.2, -47.9], [-123.8, -74.9], [-101.2, -80.18]];
 /** Balcony on the first floor: from the round stairs around the corner to the deck above the pitch */
 export const BALCONY: Point[] = westEdge;
 const balconyRing: Point[] = outward([...westEdge, ...shift(westEdge, 2.1).reverse()]);
@@ -85,7 +85,10 @@ const CLIMB_FLOORS: Platform[] = [
 
 export const HILL = { x: -19.5, z: -142 };
 const inTower = Array.from({ length: 13 }, (_, i) => towerPoint(1, (i / 12) * Math.PI, TOWER_R));
+/** Small paved place at the upper end of the deck stairs, between the balcony, the science building and the hall */
+export const LANDING: Point[] = outward([[-102.75, -85.6], [-102.1, -82.9], [-101.35, -79.6], [-100.8, -77.2], [-99, -77.6], [-98.9, -83.1], [-99.5, -86.4]]);
 export const PLATFORMS: Platform[] = [
+  { ring: LANDING, y: () => LEVEL1 - 0.02 },
   { ring: PLAZA, y: () => PLAZA_Y },
   { ring: outward([...shift(RAMP, 0.95), ...shift(RAMP, -0.95).reverse()]), y: rampLine },
   ...Object.values(STAIRS).map((s) => ({ ring: stairRing(s), y: stairY(s) })),
@@ -103,8 +106,8 @@ export const WALLS = {
   greentop: shift(RAMP, -0.95) as Point[],
   parking: [[2, 5.2], [-4.5, 5.6], [-36.3, 11.8]].reverse() as Point[],
   path: [[-36.3, 11.8], [-29.6, 44.5]].reverse() as Point[],
-  pitch: PITCH_FRONT,
-  gap: [[-102.1, -82.9], [-101.4, -79.6]] as Point[],
+  pitch: shift(PITCH_FRONT, -0.35), // a little behind the glass, so that no grass sticks out
+  gap: [[-102.1, -82.9], [-101.4, -79.6], [-100.85, -77.2]] as Point[],
 };
 /** Ground that lidar cannot see because a building stands on it: [polygon, points with their height] */
 export const PATCHES: [Point[], [number, number, number][]][] = [

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { t } from '../i18n';
-import { around, elementary, gym, hall, kindergarten, science } from './campus/buildings';
+import { around, elementary, gym, hall, kindergarten, lawns, science } from './campus/buildings';
 import { Signs } from './campus/facade';
 import { feathers, oddities } from './campus/finds';
 import { plantBeds, plantTrees, type Low } from './campus/garden';
@@ -12,7 +12,7 @@ import { Mold } from './campus/mold';
 import { DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_WALL, NEIGHBOUR, PLANT, SCIENCE_WALL, TOWER_CORE, TOWER_FROM, TOWER_R, TOWERS, towerPoint, UPPER_WALL } from './campus/plan';
 import { playgrounds } from './campus/play';
 import { Relief } from './campus/relief';
-import { lanes, site, type Site, type Solid, sports } from './campus/site';
+import { floors, lanes, site, type Site, type Solid, sports } from './campus/site';
 import { sky } from './campus/sky';
 import { forest, leafMaterial, plant, plants, SPECIES, wind } from './campus/trees';
 import { Builder, floating, type Point, type Zone } from './kit';
@@ -34,7 +34,7 @@ export async function build(): Promise<Zone> {
   const height = (x: number, z: number) => { last.x = x; last.z = z; const y = R.floor(x, z); return y > eye.y && Math.hypot(x - eye.x, z - eye.z) < 1.5 ? R.land(x, z) : y; };
   const zone: Zone = {
     id: 'campus', group: b.group, bounds: { x0: -185, x1: 112, z0: -178, z1: 92 }, boxes: b.boxes, finds: b.finds, walls: [], posts: [], spots: [],
-    spawn: { x: -43, z: -17, yaw: -2.05 }, ground: (x, z) => height(x, z),
+    spawn: { x: -43, z: -17, yaw: -2.3 }, ground: (x, z) => height(x, z),
     light: { env: 'autumn_park', envIntensity: 0.5, sky: 0.75, sun: 3.4, sunFrom: SUN, background: '#bcd3e4', fog: { color: '#c3d5e2', near: 120, far: 620 } },
   };
   const solid: Solid = {
@@ -59,9 +59,9 @@ export async function build(): Promise<Zone> {
   mainBuilding(m, L, R, signs); m.pour(b.group);
   await pause();
   science(m, L, R); gym(m, L, R, signs); hall(m, L, R); m.pour(b.group);
-  elementary(m, L, R, signs); kindergarten(m, L, R, signs); around(m, L, R); m.pour(b.group);
+  elementary(m, L, R, signs); kindergarten(m, L, R, signs); around(m, L, R); lawns(m, G.near); m.pour(b.group);
   await pause();
-  site(s); sports(s); lanes(s); m.pour(b.group);
+  floors(s, G.near); site(s); sports(s); lanes(s); m.pour(b.group);
   playgrounds(s); oddities(s); m.pour(b.group);
   feathers(b, (x, z) => R.floor(x, z));
 
