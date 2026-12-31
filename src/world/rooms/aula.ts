@@ -5,9 +5,8 @@ import { Builder, floating, type Zone } from '../kit';
 import { building, type Materials } from './aula/building';
 import { Works } from './aula/form';
 import { painted, pictures, slides } from './aula/pictures';
-import { DECK, drumWall, ground, HALF, HEIGHT, PARAPETS, STAGE } from './aula/plan';
+import { DECK, drumWall, ground, HALF, HEIGHT, PARAPETS, PIT, solid, STAGE } from './aula/plan';
 import { birds, furnish } from './aula/things';
-import { watch } from './aula/view';
 
 const SUN: [number, number, number] = [-24, 62, 27];
 
@@ -36,7 +35,8 @@ export async function build(): Promise<Zone> {
     pictures: standard({ map: Q.sheet.texture(), roughness: 0.8, side: THREE.DoubleSide }), pictures_: Q.prints, slides: new THREE.MeshBasicMaterial({ vertexColors: true, map: R.sheet.texture() }), slides_: R.prints,
     glass: standard({ color: '#dfeef2', transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false }), leaf: standard({ roughness: 0.6, side: THREE.DoubleSide }),
   });
-  const flutter = birds(b), made = w.finish(b.group);
+  const flutter = birds(b);
+  w.finish(b.group);
 
   // Its pane lets light through, for which three.js would draw the whole hall twice
   clock.scene.traverse((o) => { if (o instanceof THREE.Mesh && (o.material as THREE.MeshPhysicalMaterial).transmission > 0) o.visible = false; });
@@ -58,11 +58,8 @@ export async function build(): Promise<Zone> {
   const zone: Zone = {
     id: 'aula', group: b.group, bounds: { x0: b.ox - HALF.x, x1: b.ox + HALF.x, z0: -HALF.z, z1: HALF.z }, height: HEIGHT, boxes: b.boxes, walls: [drumWall(b.ox)], posts: [],
     spots: [{ x: b.ox, z: HALF.z - 0.7, r: 1.1, to: 'campus' }], spawn: { x: b.ox, z: 11.4, yaw: Math.PI },
-    ground: (x, z) => ground(x - b.ox, z), light: { env: 'school_hall', envIntensity: 0.3, sky: 1.75, sun: 4.2, sunFrom: SUN, exposure: 0.95, background: '#20262b' }, finds: b.finds,
+    ground: (x, z) => ground(x - b.ox, z), top: (x, z) => solid(x - b.ox, z), light: { env: 'school_hall', envIntensity: 0.3, sky: 1.75, sun: 4.2, sunFrom: SUN, hall: { from: [b.ox - HALF.x - 0.3, PIT, -HALF.z - 0.5], to: [b.ox + HALF.x + 0.3, 7.8, HALF.z + 0.5] }, exposure: 0.95, background: '#20262b' }, finds: b.finds,
   };
-  const floor = made.get(carpet)!;
-  floor.frustumCulled = false;
-  const follow = watch(zone, b.ox, SUN, floor);
-  zone.update = (_dt, seconds) => { flutter(seconds); follow(); };
+  zone.update = (_dt, seconds) => flutter(seconds);
   return zone;
 }

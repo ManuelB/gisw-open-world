@@ -29,6 +29,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
 let renderer: THREE.WebGLRenderer;
+const SUN_FROM = [45, 80, 55] as const;
 const sun = new THREE.DirectionalLight('#fff0d0', 2.6);
 const sky = new THREE.HemisphereLight('#dcecff', '#8a7a58', 1.7);
 let zone: Zone;
@@ -114,6 +115,14 @@ function resize(): void {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
+/** Puts the sun in front of the hall and returns the smallest frame that holds all of it */
+function shadowOf({ from, to }: NonNullable<Zone['light']['hall']>, sunFrom: readonly [number, number, number]) {
+  const low = new THREE.Vector3(...from), high = new THREE.Vector3(...to);
+  sun.target.position.addVectors(low, high).multiplyScalar(0.5);
+  sun.position.copy(sun.target.position).add(new THREE.Vector3(...sunFrom));
+  const seen = new THREE.Box3(low, high).applyMatrix4(new THREE.Matrix4().lookAt(sun.position, sun.target.position, sun.up).setPosition(sun.position).invert());
+  return { left: seen.min.x, right: seen.max.x, bottom: seen.min.y, top: seen.max.y, near: Math.max(0.5, -seen.max.z - 1), far: -seen.min.z + 1 };
+}
 async function enter(next: Zone, at: { x: number; z: number; yaw: number }): Promise<void> {
   if (zone) zone.group.visible = false;
   zone = next;
@@ -129,7 +138,7 @@ async function enter(next: Zone, at: { x: number; z: number; yaw: number }): Pro
   sky.intensity = light.sky;
   sun.intensity = light.sun;
   renderer.toneMappingExposure = light.exposure ?? 0.95;
-  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 220 });
+  Object.assign(sun.shadow.camera, light.hall ? shadowOf(light.hall, light.sunFrom ?? SUN_FROM) : { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 220 });
   sun.shadow.camera.updateProjectionMatrix();
   $('zone').textContent = t(`zone_${zone.id}`);
   $('map').hidden = indoors;
@@ -304,13 +313,24 @@ function turn(from: number, to: number, share: number): number {
   const difference = ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
   return from + difference * Math.min(1, share);
 }
+let held = 0;
 function placeCamera(): void {
   const height = me.y + 1.5, cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), s = Math.sin(view.yaw), c = Math.cos(view.yaw);
   let d = view.distance, x = me.x, z = me.z;
   const b = zone.camera ?? zone.bounds;
   if (zone.height) {
     const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-    x = clamp(me.x - s * cp * d, b.x0 + 0.25, b.x1 - 0.25); z = clamp(me.z - c * cp * d, b.z0 + 0.25, b.z1 - 0.25);
+    let free = cp * d;
+    if (zone.top) {
+      const eye = Math.min(zone.height - 0.3, height + 0.35 + sp * d);
+      for (let at = 0.3; at < free; at += 0.1) {
+        const top = zone.top(me.x - s * at, me.z - c * at);
+        if (top > eye - 0.12) free = Math.max(0.5, at - 0.4); // too high to look over it
+        else if (top > height - 0.1) free = Math.min(free, (at * (eye - height)) / (top + 0.15 - height)); // look down over it from close by
+      }
+      free = held = free < held ? free : Math.min(free, held + 0.12 + held * 0.04); // back in at once, out again slowly
+    }
+    x = clamp(me.x - s * free, b.x0 + 0.25, b.x1 - 0.25); z = clamp(me.z - c * free, b.z0 + 0.25, b.z1 - 0.25);
   } else {
     for (let i = 1; i <= 12; i++) {
       const at = (view.distance * i) / 12;
@@ -372,10 +392,11 @@ function frame(now: number): void {
   if (free) { camera.position.set(...free.from); camera.lookAt(...free.to); }
   // Signs right in front of the camera would hide everything.
   for (const child of zone.group.children) if (child instanceof THREE.Sprite) child.visible = child.position.distanceToSquared(eye.copy(camera.position).sub(zone.group.position)) > 9;
-  sun.target.position.set(me.x, 0, me.z);
-  const [fx, fy, fz] = zone.light.sunFrom ?? [45, 80, 55];
-  sun.target.position.y = me.y;
-  sun.position.set(me.x + fx, fy, me.z + fz);
+  if (!zone.light.hall) {
+    const [fx, fy, fz] = zone.light.sunFrom ?? SUN_FROM;
+    sun.target.position.copy(me.avatar!.group.position);
+    sun.position.set(me.x + fx, fy, me.z + fz);
+  }
   renderer.render(scene, camera);
 
   // The more people, the fewer messages from each. Standing still costs next to nothing.

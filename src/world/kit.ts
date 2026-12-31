@@ -8,12 +8,15 @@ export interface Box { x0: number; x1: number; z0: number; z1: number }
 export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string; talk?: true }
 /** Something hidden that rewards curiosity. See `Builder.feather`. */
 export interface Find { id: string; x: number; y: number; z: number; mesh: THREE.Object3D }
+type Triple = [x: number, y: number, z: number];
 export interface Light {
   /** File in public/assets/env. Lights and mirrors itself in all materials. */
   env?: string; envIntensity?: number;
   sky: number; sun: number; exposure?: number;
   /** Where the sun stands, seen from the player */
   sunFrom?: [x: number, y: number, z: number];
+  /** The sun casts its shadows in exactly this part of the world, instead of around the player. For halls that can be seen as a whole. */
+  hall?: { from: Triple; to: Triple };
   background?: string; fog?: { color: string; near: number; far: number };
 }
 export interface Zone {
@@ -33,6 +36,8 @@ export interface Zone {
   finds: Find[];
   /** Height of the floor in metres, for steps, stages and hills. Nobody can walk up more than STEP at once. */
   ground?: (x: number, z: number) => number;
+  /** Height of whatever stands there: columns, parapets, galleries. The camera stays in front of it or looks over it. */
+  top?: (x: number, z: number) => number;
   /** Runs before every picture while somebody is here. Must be cheap. `people` are the players in this place, ourselves first. */
   update?: (dt: number, seconds: number, people: readonly THREE.Vector3[]) => void;
 }
