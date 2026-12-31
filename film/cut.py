@@ -45,17 +45,17 @@ for l in lengths:
     starts.append(at); at += l - FADE
 total = at + FADE
 assert total <= 120, f'{total:.1f} s is longer than two minutes'
-music(f'{folder}/music.wav', total)
+music(f'{folder}/{lang}-music.wav', total)
 
 args, video, audio = [], [], []
 for s in script:
     args += ['-f', 'concat', '-safe', '0', '-i', f'{folder}/{lang}-{s["id"]}/list.txt']
 for s in script:
     args += ['-i', f'{folder}/{lang}-{s["id"]}.wav']
-args += ['-i', f'{folder}/music.wav']
+args += ['-i', f'{folder}/{lang}-music.wav']
 n = len(script)
 for i, l in enumerate(lengths):
-    video.append(f'[{i}:v]fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p,trim=duration={l:.3f},setpts=PTS-STARTPTS[v{i}]')
+    video.append(f'[{i}:v]fps=30,scale=1280:720:flags=lanczos,setsar=1,format=yuv420p,trim=duration={l:.3f},setpts=PTS-STARTPTS,fps=30[v{i}]')
     audio.append(f'[{n + i}:a]aresample={RATE},adelay={int((starts[i] + LEAD) * 1000)}[a{i}]')
 last = 'v0'
 for i in range(1, n):
