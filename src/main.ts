@@ -1,0 +1,448 @@
+import '@fontsource/andika/latin-400.css';
+import '@fontsource/andika/latin-700.css';
+import './style.css';
+import * as THREE from 'three';
+import { $, el, load, save, toast } from './dom';
+import { play, setSound, soundOn } from './audio';
+import { lang, t } from './i18n';
+import { ANIMS, Avatar, LOOKS } from './avatar';
+import { Calls } from './call';
+import { GamePanel } from './games/panel';
+import { Rounds } from './games/rounds';
+import { Net, newRoomCode, roomCode } from './net';
+import { cleanText, type Position, type Profile } from './protocol';
+import { agree, hasConsent, track, withdraw } from './stats';
+import { buildCampus, PLAN } from './world/campus';
+import { buildInteriors } from './world/interiors';
+import { collide, inside, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
+
+document.documentElement.lang = lang;
+const WALK = 4.2, RUN = 8.5, MEET_M = 4, CALL_M = 14, RADIUS = 0.35;
+
+interface Other { avatar: Avatar; profile: Profile; at: Position | null; x: number; z: number; yaw: number; waveUntil: number }
+
+const isTouch = matchMedia('(pointer: coarse)').matches;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
+let renderer: THREE.WebGLRenderer;
+const sun = new THREE.DirectionalLight('#fff0d0', 2.6);
+const sky = new THREE.HemisphereLight('#dcecff', '#8a7a58', 1.7);
+const zones = new Map<ZoneId, Zone>();
+let zone: Zone;
+
+const net = new Net();
+const rounds = new Rounds(net);
+const others = new Map<string, Other>();
+const me = { x: 0, z: 0, yaw: Math.PI, speed: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0 };
+const view = { yaw: 0, pitch: 0.22, distance: 5.2 };
+let started = false, dnd = load('dnd') === 'on';
+
+const label = (p: Profile) => p.name || `${t('user')} ${p.id}`;
+const nameOf = (user: string) => (user === net.self ? label(me.profile) : others.has(user) ? label(others.get(user)!.profile) : t('user'));
+
+const calls = new Calls({ net, nameOf, near: (user) => distance(user) < CALL_M, busy: () => dnd });
+const panel = new GamePanel({ rounds, nameOf, get self() { return net.self; }, move: (exercise, phase) => { me.anim = Math.max(0, ANIMS.indexOf(exercise)); me.phase = phase; } });
+
+function distance(user: string): number {
+  const other = others.get(user);
+  return other?.at && other.at.zone === ZONES.indexOf(zone.id) ? Math.hypot(other.x - me.x, other.z - me.z) : Infinity;
+}
+
+// ---------------------------------------------------------------- World
+
+function setup(): void {
+  renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('world'), antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(isTouch ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.05;
+  scene.add(sun, sun.target, sky);
+  for (const z of [buildCampus(), ...buildInteriors()]) { zones.set(z.id, z); z.group.visible = false; scene.add(z.group); }
+  enter('campus', zones.get('campus')!.spawn);
+  resize();
+  addEventListener('resize', resize);
+}
+function resize(): void {
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+function enter(id: ZoneId, at: { x: number; z: number; yaw: number }): void {
+  if (zone) zone.group.visible = false;
+  zone = zones.get(id)!;
+  zone.group.visible = true;
+  const indoors = id !== 'campus';
+  Object.assign(me, { x: at.x, z: at.z, yaw: at.yaw });
+  view.yaw = at.yaw;
+  view.distance = indoors ? 4 : 5.2;
+  scene.background = new THREE.Color(indoors ? '#14333a' : '#a9cfe6');
+  scene.fog = indoors ? null : new THREE.Fog('#bfdaea', 130, 460);
+  sky.intensity = indoors ? 2.5 : 1.7;
+  sun.intensity = indoors ? 1.5 : 2.6;
+  $('zone').textContent = t(`zone_${id}`);
+  $('map').hidden = indoors;
+}
+let travelling = false;
+/** Through a door, or straight to a room from the menu */
+function travel(to: ZoneId): void {
+  if (travelling) return;
+  travelling = true;
+  const from = zone.id;
+  play('door');
+  $('fade').classList.add('on');
+  setTimeout(() => {
+    let at = zones.get(to)!.spawn;
+    if (to === 'campus' && from !== 'campus') {
+      const door = zones.get('campus')!.spots.find((s) => s.to === from)!, points = zones.get('campus')!.walls;
+      // Look away from the building
+      const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !points.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
+      at = { x: door.x, z: door.z, yaw };
+    }
+    enter(to, at);
+    track('room_enter', { room: to });
+    $('fade').classList.remove('on');
+    travelling = false;
+  }, 200);
+}
+
+// ---------------------------------------------------------------- Input
+
+const keys = new Set<string>();
+const stick = { id: -1, x0: 0, y0: 0, x: 0, y: 0 };
+let looking = -1, lookX = 0, lookY = 0;
+const typing = () => /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '');
+
+function listen(): void {
+  addEventListener('keydown', (event) => {
+    if (!started) return;
+    if (event.key === 'Escape' && panel.isOpen) return closePanel();
+    if (typing() || panel.isOpen || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/^Arrow|^Space$/.test(event.code)) event.preventDefault();
+    if (event.code === 'KeyE' && !event.repeat) use();
+    keys.add(event.code);
+  });
+  addEventListener('keyup', (event) => keys.delete(event.code));
+  addEventListener('blur', () => keys.clear());
+  const canvas = $('world');
+  canvas.addEventListener('pointerdown', (event) => {
+    if (!started) return;
+    canvas.focus();
+    canvas.setPointerCapture(event.pointerId);
+    if (event.pointerType !== 'mouse' && event.clientX < innerWidth * 0.45 && event.clientY > innerHeight * 0.3 && stick.id < 0) {
+      Object.assign(stick, { id: event.pointerId, x0: event.clientX, y0: event.clientY, x: 0, y: 0 });
+      drawStick();
+    } else { looking = event.pointerId; lookX = event.clientX; lookY = event.clientY; }
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (event.pointerId === stick.id) {
+      const dx = (event.clientX - stick.x0) / 45, dy = (event.clientY - stick.y0) / 45, l = Math.max(1, Math.hypot(dx, dy));
+      stick.x = dx / l; stick.y = dy / l;
+      drawStick();
+    } else if (event.pointerId === looking) {
+      view.yaw -= (event.clientX - lookX) * 0.006;
+      view.pitch = Math.min(1.1, Math.max(-0.15, view.pitch + (event.clientY - lookY) * 0.004));
+      lookX = event.clientX; lookY = event.clientY;
+    }
+  });
+  const release = (event: PointerEvent) => {
+    if (event.pointerId === stick.id) { Object.assign(stick, { id: -1, x: 0, y: 0 }); drawStick(); }
+    if (event.pointerId === looking) looking = -1;
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('wheel', (event) => { view.distance = Math.min(12, Math.max(2, view.distance * (1 + event.deltaY * 0.001))); }, { passive: true });
+  $('prompt').addEventListener('click', use);
+}
+function drawStick(): void {
+  $('stick').hidden = stick.id < 0;
+  const box = $('stick').getBoundingClientRect(), dot = $('stick').firstElementChild as HTMLElement;
+  dot.style.left = `${stick.x0 - box.left}px`; dot.style.top = `${stick.y0 - box.top}px`;
+  dot.style.setProperty('--x', `${50 + stick.x * 30}%`); dot.style.setProperty('--y', `${50 + stick.y * 30}%`);
+}
+
+let near: Spot | null = null;
+function use(): void {
+  if (!near || panel.isOpen || travelling) return;
+  if (near.to) travel(near.to);
+  else { keys.clear(); panel.open(near.station!); }
+}
+
+// ---------------------------------------------------------------- Loop
+
+function move(dt: number): void {
+  const pressed = (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0);
+  let x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft') + stick.x, y = pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown') - stick.y;
+  const strength = Math.min(1, Math.hypot(x, y));
+  if (strength < 0.12 || panel.isOpen || travelling) { me.speed = 0; return; }
+  const l = Math.hypot(x, y);
+  x /= l; y /= l;
+  const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (stick.id >= 0 && strength > 0.92);
+  const speed = (run ? RUN : WALK) * strength, s = Math.sin(view.yaw), c = Math.cos(view.yaw);
+  const dx = s * y - c * x, dz = c * y + s * x;
+  me.yaw = turn(me.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 14));
+  // Without the mouse, the view slowly follows.
+  if (looking < 0) view.yaw = turn(view.yaw, me.yaw, dt * 1.1 * Math.max(0, Math.abs(x)) * (y >= 0 ? 1 : 0.3));
+  const [bx, bz] = [me.x, me.z], steps = Math.ceil((speed * dt) / 0.2);
+  for (let i = 0; i < steps; i++) [me.x, me.z] = collide(zone, me.x + (dx * speed * dt) / steps, me.z + (dz * speed * dt) / steps, RADIUS);
+  me.speed = Math.hypot(me.x - bx, me.z - bz) / dt;
+}
+function turn(from: number, to: number, share: number): number {
+  const difference = ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+  return from + difference * Math.min(1, share);
+}
+function placeCamera(): void {
+  const height = 1.5, cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), s = Math.sin(view.yaw), c = Math.cos(view.yaw);
+  let d = view.distance, x = me.x, z = me.z;
+  const b = zone.bounds;
+  if (zone.height) {
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    x = clamp(me.x - s * cp * d, b.x0 + 0.25, b.x1 - 0.25); z = clamp(me.z - c * cp * d, b.z0 + 0.25, b.z1 - 0.25);
+  } else {
+    for (let i = 1; i <= 12; i++) {
+      const at = (view.distance * i) / 12;
+      if (zone.walls.some((ring) => inside(me.x - s * cp * (at + 0.4), me.z - c * cp * (at + 0.4), ring))) { d = Math.max(0.6, at - 0.45); break; }
+    }
+    x = me.x - s * cp * d; z = me.z - c * cp * d;
+  }
+  camera.position.set(x, Math.min((zone.height ?? 99) - 0.3, Math.max(0.35, height + 0.35 + sp * d)), z);
+  camera.lookAt(me.x + s * 0.8, height, me.z + c * 0.8);
+}
+
+const eye = new THREE.Vector3();
+let last = 0, sentAt = 0, sentKey = '', slowAt = 0, seenPeople = '';
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
+  last = now;
+  if (!started) { // The start screen circles above the campus.
+    const a = now * 0.00004 + 0.6;
+    camera.position.set(-55 + Math.sin(a) * 105, 48, -50 + Math.cos(a) * 105);
+    camera.lookAt(-62, 0, -48);
+    sun.position.set(-20, 90, 10); sun.target.position.set(-70, 0, -50);
+    renderer.render(scene, camera);
+    return;
+  }
+  move(dt);
+  const waving = now < me.waveUntil, anim = waving ? ANIMS.indexOf('wave') : me.anim;
+  me.avatar!.group.position.set(me.x, 0, me.z);
+  me.avatar!.group.rotation.y = me.yaw;
+  me.avatar!.anim = ANIMS[anim]!;
+  me.avatar!.phase = me.phase;
+  me.avatar!.update(dt, me.speed);
+  const here = ZONES.indexOf(zone.id);
+  for (const other of others.values()) {
+    const { avatar, at } = other;
+    avatar.group.visible = !!at && at.zone === here;
+    if (!at) continue;
+    const px = other.x, pz = other.z, far = Math.hypot(at.x - px, at.z - pz) > 6, k = far ? 1 : 1 - Math.exp(-dt * 9);
+    other.x += (at.x - px) * k; other.z += (at.z - pz) * k; other.yaw = turn(other.yaw, at.yaw, 1 - Math.exp(-dt * 10));
+    avatar.group.position.set(other.x, 0, other.z);
+    avatar.group.rotation.y = other.yaw;
+    avatar.anim = now < other.waveUntil ? 'wave' : ANIMS[at.anim]!;
+    avatar.phase += (at.phase - avatar.phase) * Math.min(1, dt * 14);
+    avatar.update(dt, far ? 0 : Math.hypot(other.x - px, other.z - pz) / dt);
+  }
+  placeCamera();
+  // Signs right in front of the camera would hide everything.
+  for (const child of zone.group.children) if (child instanceof THREE.Sprite) child.visible = child.position.distanceToSquared(eye.copy(camera.position).sub(zone.group.position)) > 9;
+  sun.target.position.set(me.x, 0, me.z);
+  sun.position.set(me.x + 45, 80, me.z + 55);
+  renderer.render(scene, camera);
+
+  // The more people, the fewer messages from each. Standing still costs next to nothing.
+  const position: Position = { zone: here, x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase }, key = JSON.stringify([here, me.x.toFixed(2), me.z.toFixed(2), me.yaw.toFixed(1), anim, me.phase.toFixed(1)]);
+  const pause = Math.max(110, others.size * 9);
+  if (now - sentAt > (key === sentKey ? 2500 : pause)) { net.position(position); sentAt = now; sentKey = key; }
+  if (now - slowAt > 200) { slowAt = now; hud(); rounds.tick(); }
+}
+
+// ---------------------------------------------------------------- HUD
+
+let map: HTMLCanvasElement;
+const MAP = { x0: -190, z0: -185, scale: 220 / 300 };
+function drawPlan(): void {
+  map = Object.assign(document.createElement('canvas'), { width: 220, height: 220 });
+  const c = map.getContext('2d')!, colors: Record<string, string> = { wood: '#6f8d46', parking: '#8c8f92', paving: '#d9d4c8', greentop: '#2f8f5b', pitch: '#a5cf7c', track: '#c25a40', playground: '#d8b06f', building: '#f6f3e8' };
+  c.fillStyle = '#8fae5a'; c.fillRect(0, 0, 220, 220);
+  for (const [kind, color] of Object.entries(colors)) for (const way of PLAN.filter((w) => w.kind === kind)) {
+    c.beginPath();
+    way.points.forEach(([x, z], i) => c[i ? 'lineTo' : 'moveTo']((x - MAP.x0) * MAP.scale, (z - MAP.z0) * MAP.scale));
+    c.fillStyle = color; c.fill();
+    if (kind === 'building') { c.strokeStyle = '#1f4851'; c.lineWidth = 1.2; c.stroke(); }
+  }
+}
+function hud(): void {
+  $('online').textContent = others.size ? t('online', others.size + 1) : t(net.connected ? 'alone' : 'connecting');
+  if (zone.id === 'campus') {
+    const c = $<HTMLCanvasElement>('map').getContext('2d')!;
+    c.drawImage(map, 0, 0);
+    const dot = (x: number, z: number, color: string, r: number) => { c.beginPath(); c.arc((x - MAP.x0) * MAP.scale, (z - MAP.z0) * MAP.scale, r, 0, 7); c.fillStyle = color; c.fill(); c.strokeStyle = '#14333a'; c.lineWidth = 1.5; c.stroke(); };
+    for (const spot of zone.spots) dot(spot.x, spot.z, '#ffc933', 4);
+    for (const other of others.values()) if (other.at?.zone === 0) dot(other.x, other.z, '#7fd0ff', 4);
+    dot(me.x, me.z, '#c8402f', 5.5);
+  }
+  // Closest door or game
+  near = zone.spots.filter((s) => Math.hypot(s.x - me.x, s.z - me.z) < s.r).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] ?? null;
+  const prompt = $('prompt'), station = near?.station, key = isTouch ? '' : '[E] ';
+  prompt.hidden = !near || panel.isOpen;
+  if (near) prompt.textContent = key + (near.to ? (near.to === 'campus' ? t('leave') : t('enter', t(`zone_${near.to}`))) : t('playGame', stationTitle(station!)));
+  // People close by
+  const close = panel.isOpen ? [] : [...others.keys()].filter((user) => distance(user) < MEET_M).sort((a, b) => distance(a) - distance(b)).slice(0, 3);
+  const signature = JSON.stringify(close.map((user) => [user, nameOf(user), calls.has(user), calls.active]));
+  if (signature === seenPeople) return;
+  seenPeople = signature;
+  $('people').replaceChildren(...close.map((user) => el('div', { class: 'person' }, el('strong', {}, nameOf(user)), el('div', { class: 'row' },
+    el('button', { onclick: () => { net.wave(user); me.waveUntil = performance.now() + 2000; } }, `👋 ${t('wave')}`),
+    !calls.has(user) && el('button', { class: 'primary', onclick: () => void calls.invite(user) }, `📹 ${t(calls.active ? 'addToCall' : 'call')}`),
+    el('button', { onclick: () => block(user) }, t('block'))))));
+}
+const stationTitle = (id: string) => t(id.includes('gym-') ? (`ex_${id.slice(4)}` as 'ex_squat') : (`sub_${id.split('-')[1]}` as 'sub_math'));
+
+function block(user: string): void {
+  toast(t('blocked', nameOf(user)));
+  calls.left(user);
+  rounds.left(user);
+  net.blocked.add(user);
+  forget(user);
+  track('block');
+}
+function forget(user: string): void {
+  const other = others.get(user);
+  if (!other) return;
+  scene.remove(other.avatar.group);
+  other.avatar.dispose();
+  others.delete(user);
+}
+function closePanel(): void { if (rounds.current || panel.isOpen) panel.close(); }
+
+function simplePanel(title: string, ...content: (Node | string | false)[]): void {
+  $('panel').hidden = false;
+  $('panel').replaceChildren(el('div', { class: 'board', role: 'dialog', 'aria-label': title }, el('header', {}, el('h2', {}, title), el('button', { 'aria-label': t('close'), onclick: closePanel }, '✕')), ...content));
+}
+function places(): void {
+  simplePanel(`🧭 ${t('goTo')}`, el('div', { class: 'modes' }, ...ZONES.map((id, i) => el('button', { onclick: () => { closePanel(); if (id !== zone.id || id === 'campus') travel(id); } }, el('strong', {}, `${['🌳', '🦓', '📚', '🧪', '🏐'][i]} ${t(`zone_${id}`)}`)))));
+}
+function settings(): void {
+  const toggle = (text: string, on: boolean, change: (value: boolean) => void) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, onchange: (event: Event) => change((event.target as HTMLInputElement).checked) }), text);
+  const link = () => void navigator.clipboard.writeText(location.href).then(() => toast(t('copied')), () => toast(location.href));
+  const go = (hash: string) => { history.replaceState(null, '', location.pathname + location.search + hash); location.reload(); };
+  simplePanel(`⚙️ ${t('settings')}`,
+    toggle(t('sound'), soundOn(), setSound),
+    toggle(t('dnd'), dnd, (value) => { dnd = value; save('dnd', value ? 'on' : null); }),
+    el('div', { class: 'group' }, el('h3', {}, t('privateRoom')), el('p', { class: 'dim' }, t('privateText')), el('div', { class: 'row' },
+      ...(roomCode() ? [el('button', { class: 'primary', onclick: link }, t('copyLink')), el('button', { onclick: () => go('') }, t('publicRoom'))]
+        : [el('button', { onclick: () => { track('private_room'); setTimeout(() => go(`#${lang === 'de' ? 'raum' : 'room'}=${newRoomCode()}`), 100); } }, t('createRoom'))]))),
+    el('div', { class: 'group' }, el('p', { class: 'dim' }, t('withdrawText')), el('button', { class: 'danger', onclick: async (event: Event) => { (event.target as HTMLButtonElement).disabled = true; await withdraw(); location.reload(); } }, t('withdraw'))));
+}
+
+// ---------------------------------------------------------------- Start
+
+function startScreen(): void {
+  let look = Number(load('look') ?? Math.floor(Math.random() * LOOKS)) % LOOKS || 0;
+  const face = el('canvas', { width: 180, height: 180 });
+  face.style.width = face.style.height = '90px';
+  const draw = () => portrait(look, face);
+  const name = el('input', { type: 'text', maxLength: 16, value: load('name') ?? '', autocomplete: 'off', placeholder: `${t('user')} 3f2a9` });
+  const go = el('button', { class: 'primary' }, t('play'));
+  go.addEventListener('click', () => { go.disabled = true; start(cleanText(name.value, 16), look).catch((error) => { console.warn('Start:', error); track('network', { ok: false }); }); });
+  name.addEventListener('keydown', (event) => { if (event.key === 'Enter') go.click(); });
+  $('start-board').replaceChildren(
+    el('div', {}, el('h1', {}, t('title')), el('p', {}, t('subtitle'))),
+    el('div', { class: 'look' }, face, el('button', { onclick: () => { look = Math.floor(Math.random() * LOOKS); draw(); } }, `🎲 ${t('newLook')}`)),
+    el('label', {}, el('span', {}, t('nameLabel')), name, el('small', {}, t('nameHint'))),
+    el('p', { class: 'dim' }, t('consent')), go,
+    el('details', {}, el('summary', {}, t('more')), t('moreText')),
+    el('small', {}, t('unofficial')));
+  draw();
+  if (hasConsent()) name.focus();
+}
+/** Draws the avatar with the big renderer and copies the picture. */
+function portrait(look: number, target: HTMLCanvasElement): void {
+  const avatar = new Avatar(look, ' '), small = new THREE.Scene(), eye = new THREE.PerspectiveCamera(30, 1, 0.1, 10), light = new THREE.DirectionalLight('#fff', 2.4);
+  light.position.set(1, 2, 3);
+  avatar.update(0, 0);
+  small.background = new THREE.Color('#2f6470');
+  small.add(avatar.group, light, new THREE.HemisphereLight('#fff', '#8a7a58', 1.8));
+  eye.position.set(0.5, 1.45, 1.9);
+  eye.lookAt(0, 1.22, 0);
+  renderer.setPixelRatio(1);
+  renderer.setSize(180, 180, false);
+  renderer.render(small, eye);
+  target.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+  avatar.dispose();
+  resize();
+}
+
+async function start(name: string, look: number): Promise<void> {
+  save('name', name || null);
+  save('look', String(look));
+  play('tick'); // unlocks sound while the click counts
+  me.profile = { name, id: await agree(name), look };
+  me.avatar = new Avatar(look, label(me.profile));
+  me.avatar.hideLabel();
+  scene.add(me.avatar.group);
+  started = true;
+  document.body.classList.remove('at-start');
+  $('start').hidden = true;
+  $('hud').hidden = false;
+  $('world').focus();
+  track('loaded', { seconds: Math.round(performance.now() / 1000), touch: isTouch });
+  track('screen', { name: 'campus' });
+  setTimeout(() => { $('help').style.opacity = '0'; }, 14_000);
+  $('me').textContent = label(me.profile);
+  await net.start(roomCode(), me.profile, {
+    joined: () => { sentKey = ''; },
+    left: (user) => { calls.left(user); rounds.left(user); forget(user); },
+    profile(user, profile) {
+      const known = others.get(user);
+      if (known) { if (known.profile.look === profile.look) { known.avatar.rename(label(profile)); known.profile = profile; return; } forget(user); }
+      const avatar = new Avatar(profile.look, label(profile));
+      avatar.group.visible = false;
+      scene.add(avatar.group);
+      others.set(user, { avatar, profile, at: known?.at ?? null, x: known?.x ?? 0, z: known?.z ?? 0, yaw: 0, waveUntil: 0 });
+      sentKey = '';
+    },
+    position(user, at) {
+      const other = others.get(user);
+      if (!other) return;
+      if (!other.at || other.at.zone !== at.zone) Object.assign(other, { x: at.x, z: at.z, yaw: at.yaw });
+      other.at = at;
+    },
+    wave(user) { const other = others.get(user); if (!other || distance(user) > CALL_M) return; other.waveUntil = performance.now() + 2000; toast(`👋 ${t('waves', nameOf(user))}`); },
+    game: (user, message) => rounds.receive(user, message),
+    call: (user, message) => calls.receive(user, message),
+    stream: (user, stream) => calls.stream(user, stream),
+  });
+}
+
+function texts(): void {
+  $('help').textContent = t(isTouch ? 'helpTouch' : 'help');
+  $('menu').append(
+    el('button', { onclick: places, 'aria-label': t('goTo') }, '🧭 ', el('span', {}, t('goTo'))),
+    el('button', { onclick: () => panel.leaderboards(), 'aria-label': t('boards') }, '🏆 ', el('span', {}, t('boards'))),
+    el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))));
+  $('call-mic').textContent = `🎙 ${t('mic')}`; $('call-cam').textContent = `📷 ${t('cam')}`; $('call-end').textContent = t('hangup'); $('call-send').textContent = t('send');
+  $<HTMLInputElement>('call-text').placeholder = t('chat');
+}
+
+async function boot(): Promise<void> {
+  $('start-board').textContent = t('loading');
+  // The signs in the world are painted with the font, so it has to be there first.
+  await Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('400 40px Andika')]).catch(() => {});
+  try { setup(); } catch (error) { console.error(error); $('start-board').textContent = t('noWebgl'); return; }
+  texts();
+  drawPlan();
+  listen();
+  startScreen();
+  requestAnimationFrame(frame);
+  addEventListener('hashchange', () => location.reload());
+  addEventListener('pagehide', () => { calls.end(); void net.leave(); });
+}
+if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, travel, view, get zone() { return zone; }, renderer: () => renderer } }); // for the end-to-end test
+void boot();

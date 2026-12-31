@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GISW Open World</title>
+  <meta name="description" content="Multiplayer 3D-Campus mit Lernspielen · Multiplayer 3D campus with learning games">
+  <meta name="theme-color" content="#1f4851">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="icon.svg">
+</head>
+<body class="at-start">
+  <canvas id="world" tabindex="-1"></canvas>
+  <main id="start"><div class="board" id="start-board"></div></main>
+  <div id="hud" hidden>
+    <div id="place"><strong id="zone"></strong><span id="me"></span><span id="online"></span></div>
+    <nav id="menu"></nav>
+    <canvas id="map" width="220" height="220" aria-hidden="true"></canvas>
+    <div id="people"></div>
+    <button id="prompt" class="primary" hidden></button>
+    <div id="stick" hidden><i></i></div>
+    <p id="help"></p>
+    <small id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
+  </div>
+  <section id="call" hidden>
+    <div id="call-tiles"></div>
+    <div id="call-log" aria-live="polite"></div>
+    <form id="call-chat"><input id="call-text" maxlength="200" autocomplete="off"><button id="call-send"></button></form>
+    <div class="row"><button id="call-mic"></button><button id="call-cam"></button><button id="call-end" class="danger"></button></div>
+  </section>
+  <div id="panel" hidden></div>
+  <div id="fade"></div>
+  <div id="toasts" role="status"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+import type { Leaderboard, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
+import { load, save } from './dom';
+import { BOARDS } from './games/stations';
+
+/**
+ * Statistics and leaderboards through Crypto Manager (https://github.com/ManuelB/crypto-manager). The SDK is only
+ * loaded after consent. Copies of this repository on other hosts must not send anything to the owner of the website.
+ */
+const OWNER = { app: 'gisw-open-world', adminKey: 'npub1v9jg42gjfgvdn5gczftl96xe6a4dz0mz3gdassmqud0phkku60nsdz7zqz' };
+const TEST_RELAYS = import.meta.env.VITE_RELAYS as string | undefined;
+export const live = !!TEST_RELAYS || location.hostname === 'manuelb.github.io';
+/** Counts up whenever the question on the start screen names more data than before. */
+const YES = 'yes-1';
+
+let tracker: Tracker | null = null;
+let board: Leaderboard | null = null;
+
+export const hasConsent = () => load('consent') === YES;
+
+/** Returns five characters from the hash of the public key. They name players who have not chosen a nickname. */
+export async function agree(nickname: string): Promise<string> {
+  save('consent', YES);
+  const { createTracker, createLeaderboard } = await import('./vendor/crypto-manager/sdk.mjs');
+  const options = { ...OWNER, ...(TEST_RELAYS ? { relays: TEST_RELAYS.split(',') } : {}) };
+  if (live) {
+    tracker = createTracker(options);
+    tracker.consent(true);
+  }
+  board = createLeaderboard({ ...options, boards: BOARDS });
+  let id = load('id');
+  if (!id) {
+    id = /([0-9a-f]{5})$/.exec(board.nameOf())?.[1] ?? Math.random().toString(16).slice(2, 7);
+    save('id', id);
+  }
+  if (live) board.rename(nickname);
+  return id;
+}
+
+/** Never pass on anything a player has typed. */
+export function track(name: string, details: Record<string, string | number | boolean> = {}): void {
+  tracker?.track(name, details);
+}
+
+/** Returns whether this is the best result so far. */
+export function submit(boardId: string, points: number, seconds: number): boolean {
+  if (!live || points <= 0) return false;
+  const result = { board: boardId, points, seconds };
+  tracker?.score(result);
+  return board?.submit(result) ?? false;
+}
+
+export function watch(boardId: string, onChange: (view: View) => void): () => void {
+  return live && board ? board.watch({ board: boardId }, onChange) : () => {};
+}
+
+export async function withdraw(): Promise<void> {
+  if (live) board?.removeAll();
+  tracker?.consent(false);
+  for (const key of ['consent', 'id', 'name', 'look', 'sound', 'dnd']) save(key, null);
+  await new Promise((done) => setTimeout(done, 1500)); // lets the withdrawal reach the relays
+}

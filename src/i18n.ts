@@ -1,0 +1,83 @@
+export type Lang = 'de' | 'en';
+/** The language of the browser decides: German for de-*, English for everybody else. */
+export const pickLang = (languages: readonly string[]): Lang => (/^de\b/i.test(languages[0] ?? '') ? 'de' : 'en');
+export const lang: Lang = pickLang(typeof navigator === 'undefined' ? ['de'] : navigator.languages?.length ? navigator.languages : [navigator.language]);
+
+const TEXTS = {
+  title: ['GISW Open World', 'GISW Open World'],
+  subtitle: ['Triff deine Freunde auf dem Campus, spielt und lernt zusammen.', 'Meet your friends on campus, play and learn together.'],
+  nameLabel: ['Spitzname (freiwillig)', 'Nickname (optional)'],
+  nameHint: ['Nimm nicht deinen echten Namen, alle können ihn sehen.', 'Do not use your real name, everyone can see it.'],
+  newLook: ['Anderes Aussehen', 'Change look'],
+  play: ['Statistik erlauben und spielen', 'Allow statistics and play'],
+  consent: [
+    'Das Spiel sendet verschlüsselte Statistiken an den Betreiber: besuchte Räume, gespielte Spiele, Punkte, Spielzeit, Gerätetyp und technische Fehler. Kein Name, kein Chat, kein Bild und kein Ton. Bist du unter 16, frag bitte vorher deine Eltern.',
+    'The game sends encrypted statistics to its operator: rooms visited, games played, points, playing time, type of device and technical errors. No name, no chat, no picture and no sound. If you are under 16, please ask your parents first.',
+  ],
+  more: ['Was andere sehen können', 'What others can see'],
+  moreText: [
+    'Es gibt keinen Spielserver, die Browser sprechen direkt miteinander. Deshalb sehen Mitspieler technisch deine IP-Adresse, ebenso die Vermittler (öffentliche Nostr-Relays, STUN-Server von Google und Cloudflare). Der Campus ist öffentlich, auch Fremde können kommen. Kamera und Mikrofon gehen erst an, wenn du einen Anruf startest oder annimmst. Deine besten Ergebnisse erscheinen mit deinem Spitznamen in der öffentlichen Bestenliste. Unter „Einstellungen“ kannst du alles zurückziehen.',
+    'There is no game server, the browsers talk to each other directly. Other players can therefore technically see your IP address, and so can the go-betweens (public Nostr relays, STUN servers of Google and Cloudflare). The campus is public, strangers can come too. Camera and microphone only turn on when you start or accept a call. Your best results appear with your nickname on the public leaderboard. You can withdraw everything under "Settings".',
+  ],
+  unofficial: ['Freies Projekt, keine offizielle Seite der Schule. Karte: © OpenStreetMap-Mitwirkende', 'Independent project, not an official page of the school. Map: © OpenStreetMap contributors'],
+  loading: ['Campus wird gebaut …', 'Building the campus …'],
+  user: ['Nutzer', 'User'],
+  you: ['du', 'you'],
+  zone_campus: ['Campus', 'Campus'], zone_kiga: ['Kindergarten', 'Kindergarten'], zone_grund: ['Grundschule', 'Elementary school'],
+  zone_ober: ['Oberschule', 'Upper school'], zone_gym: ['Turnhalle', 'Gym'],
+  enter: ['{0} betreten', 'Enter {0}'], leave: ['Nach draußen', 'Go outside'],
+  playGame: ['{0} spielen', 'Play {0}'],
+  online: ['{0} online', '{0} online'], connecting: ['Verbinde …', 'Connecting …'], alone: ['Noch niemand hier', 'Nobody here yet'],
+  help: ['WASD oder Pfeile: laufen · Umschalt: rennen · Ziehen: umsehen · E: benutzen', 'WASD or arrows: walk · Shift: run · Drag: look around · E: use'],
+  helpTouch: ['Links ziehen: laufen · rechts ziehen: umsehen', 'Drag left: walk · drag right: look around'],
+  goTo: ['Wohin?', 'Go to'], boards: ['Bestenliste', 'Leaderboard'], settings: ['Einstellungen', 'Settings'], close: ['Schließen', 'Close'],
+  // people
+  wave: ['Winken', 'Wave'], call: ['Videoanruf', 'Video call'], addToCall: ['Zum Gespräch einladen', 'Invite to call'], block: ['Blockieren', 'Block'],
+  waves: ['{0} winkt dir zu', '{0} waves at you'], blocked: ['{0} ist blockiert', '{0} is blocked'],
+  callFrom: ['{0} möchte mit dir sprechen', '{0} would like to talk to you'],
+  callFromGroup: ['{0} lädt dich in eine Gruppe mit {1} Personen ein', '{0} invites you to a group of {1} people'],
+  callHint: ['Nimm nur an, wenn du die Person kennst.', 'Only accept if you know this person.'],
+  acceptVideo: ['Mit Kamera', 'With camera'], acceptAudio: ['Nur Ton', 'Audio only'], decline: ['Ablehnen', 'Decline'],
+  calling: ['Warte auf {0} …', 'Waiting for {0} …'], declined: ['{0} kann gerade nicht', '{0} cannot talk right now'],
+  joinedCall: ['{0} ist im Gespräch', '{0} joined the call'], leftCall: ['{0} hat aufgelegt', '{0} left the call'], callEnded: ['Gespräch beendet', 'Call ended'],
+  callFull: ['Ein Gespräch hat höchstens {0} Personen', 'A call has at most {0} people'],
+  noMedia: ['Kamera und Mikrofon sind nicht verfügbar. Erlaube sie in den Einstellungen des Browsers.', 'Camera and microphone are not available. Allow them in the settings of your browser.'],
+  mic: ['Mikrofon', 'Microphone'], cam: ['Kamera', 'Camera'], hangup: ['Auflegen', 'Hang up'], chat: ['Nachricht an die Gruppe', 'Message to the group'], send: ['Senden', 'Send'],
+  // games
+  sub_math: ['Mathematik', 'Maths'], sub_deutsch: ['Deutsch', 'German'], sub_english: ['Englisch', 'English'], sub_sport: ['Sport', 'Sports'],
+  ex_squat: ['Kniebeugen', 'Squats'], ex_jack: ['Hampelmann', 'Jumping jacks'], ex_knee: ['Knieheben', 'High knees'], ex_arms: ['Arme hoch', 'Arm raises'],
+  how_squat: ['Geh tief in die Knie und steh wieder ganz auf.', 'Bend your knees deeply, then stand up straight.'],
+  how_jack: ['Spring: Beine auseinander und Arme über den Kopf, dann zurück.', 'Jump: legs apart and arms above your head, then back.'],
+  how_knee: ['Zieh abwechselnd die Knie bis zur Hüfte hoch.', 'Lift your knees to your hips, one after the other.'],
+  how_arms: ['Streck beide Arme über den Kopf und nimm sie wieder herunter.', 'Stretch both arms above your head and take them down again.'],
+  howQuiz: ['Eine Minute, so viele richtige Antworten wie möglich. Serien geben Extrapunkte.', 'One minute, as many right answers as you can. Streaks earn extra points.'],
+  solo: ['Allein spielen', 'Play alone'], versus: ['Gegeneinander', 'Against each other'], coop: ['Gemeinsam', 'Together'],
+  versusHint: ['Wer holt die meisten Punkte?', 'Who gets the most points?'], coopHint: ['Schafft zusammen das Ziel!', 'Reach the goal as a team!'],
+  waitingRounds: ['Offene Runden', 'Open rounds'], join: ['Mitmachen', 'Join'], hosted: ['{0} wartet auf Mitspieler', '{0} is waiting for players'],
+  lobby: ['Wer macht mit?', 'Who is in?'], lobbyWait: ['Andere sehen die Runde, wenn sie dieses Spiel öffnen.', 'Others see the round when they open this game.'],
+  start: ['Los geht’s', 'Start'], waitHost: ['Warte, bis {0} startet', 'Wait for {0} to start'], back: ['Zurück', 'Back'], again: ['Noch einmal', 'Play again'],
+  roundClosed: ['Die Runde wurde geschlossen', 'The round was closed'],
+  points: ['{0} Punkte', '{0} points'], teamGoal: ['Teamziel: {0} von {1}', 'Team goal: {0} of {1}'],
+  won: ['Gewonnen!', 'You won!'], draw: ['Unentschieden!', 'A draw!'], wonOther: ['{0} gewinnt', '{0} wins'], teamYes: ['Teamziel geschafft!', 'Team goal reached!'], teamNo: ['Knapp daneben, versucht es noch einmal', 'So close, try again'],
+  done: ['Geschafft!', 'Well done!'], newBest: ['Neue persönliche Bestleistung', 'New personal best'], waitOthers: ['Die anderen spielen noch …', 'The others are still playing …'],
+  boardMonth: ['Bestenliste des Monats', 'Leaderboard of the month'], boardEmpty: ['Noch niemand. Sei die erste Person!', 'Nobody yet. Be the first!'], boardLoading: ['Wird geladen …', 'Loading …'], boardOffline: ['Gerade nicht erreichbar', 'Cannot be reached right now'], boardOff: ['Nur auf der veröffentlichten Seite verfügbar', 'Only available on the published site'],
+  howMany: ['Wie viele sind es?', 'How many are there?'], together: ['Wie viele zusammen?', 'How many altogether?'], solve: ['Rechne aus', 'Solve'],
+  findPicture: ['Welches Bild passt?', 'Which picture fits?'], article: ['Welcher Artikel passt?', 'Which article fits?'], spellDe: ['Schreibe das Wort auf Deutsch', 'Spell the word in German'], spellEn: ['Schreibe das Wort auf Englisch', 'Spell the word in English'],
+  translateEn: ['Wie heißt das auf Englisch?', 'What is this in English?'], fill: ['Was passt?', 'What fits?'], listen: ['Noch einmal hören', 'Listen again'],
+  camStart: ['Kamera starten', 'Start camera'], camLoading: ['Bewegungserkennung wird geladen …', 'Loading motion tracking …'],
+  camPrivacy: ['Das Bild wird nur auf deinem Gerät ausgewertet und nicht gesendet. Schaff dir etwas Platz.', 'The picture is only analysed on your device and never sent. Make some room around you.'],
+  camFail: ['Die Kamera lässt sich nicht starten. Prüfe, ob der Browser sie benutzen darf.', 'The camera could not be started. Check that the browser may use it.'],
+  camNoBody: ['Geh zurück, bis dein ganzer Körper im Bild ist', 'Step back until your whole body is in the picture'], camReady: ['Du bist gut zu sehen', 'We can see you well'],
+  // settings
+  sound: ['Ton', 'Sound'], dnd: ['Nicht stören: keine Anrufe', 'Do not disturb: no calls'],
+  privateRoom: ['Eigener Raum für deine Klasse', 'Private room for your class'], privateText: ['Nur wer den Link hat, kommt hinein. Alle anderen bleiben auf dem öffentlichen Campus.', 'Only people with the link can enter. Everyone else stays on the public campus.'],
+  createRoom: ['Eigenen Raum öffnen', 'Open a private room'], copyLink: ['Link kopieren', 'Copy link'], copied: ['Link kopiert', 'Link copied'], publicRoom: ['Zurück zum öffentlichen Campus', 'Back to the public campus'],
+  withdraw: ['Zustimmung zurückziehen und Daten löschen', 'Withdraw consent and delete data'], withdrawText: ['Löscht Schlüssel und Einstellungen in diesem Browser, nimmt deine Ergebnisse aus der Bestenliste und beendet das Spiel.', 'Deletes the keys and settings in this browser, takes your results off the leaderboard and ends the game.'],
+  noWebgl: ['Dein Browser kann keine 3D-Grafik anzeigen.', 'Your browser cannot show 3D graphics.'],
+  signWelcome: ['WILLKOMMEN', 'WELCOME'],
+} satisfies Record<string, [string, string]>;
+
+export type Key = keyof typeof TEXTS;
+export function t(key: Key, ...values: (string | number)[]): string {
+  return TEXTS[key][lang === 'de' ? 0 : 1].replace(/\{(\d)\}/g, (_, i) => String(values[Number(i)] ?? ''));
+}

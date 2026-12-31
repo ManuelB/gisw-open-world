@@ -1,0 +1,143 @@
+// Players meet, talk and play in real browsers, with a local relay. Needs Google Chrome.
+// node e2e/run.mjs [folder for screenshots] [call|quiz|sport]
+// The three parts run at the same time, each in a private room of its own. CAMERA=file.mjpeg replaces the webcam.
+import { spawn } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { startRelay } from './relay.mjs';
+
+const OUT = process.argv[2] ?? 'e2e/output', ONLY = process.argv[3], PORT = 5190, RELAY = 7460;
+mkdirSync(OUT, { recursive: true });
+const relay = startRelay(RELAY);
+const server = spawn('node_modules/.bin/vite', ['--port', String(PORT), '--strictPort'], { env: { ...process.env, VITE_RELAYS: `ws://localhost:${RELAY}` }, stdio: 'pipe' });
+for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => { server.kill(); process.exit(1); });
+await new Promise((ok, no) => { server.stdout.on('data', (d) => String(d).includes('Local') && ok()); server.stderr.on('data', (d) => console.log(String(d))); server.on('exit', () => no(new Error('vite'))); });
+const ARGS = ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', ...(process.env.CAMERA ? [`--use-file-for-fake-video-capture=${process.env.CAMERA}`] : []),
+  '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+let failed = 0;
+const begin = async (page, name) => { if (name) await page.fill('#start-board input', name); await page.click('#start-board button.primary'); await page.waitForSelector('#hud:not([hidden])'); };
+const put = (page, x, z, yaw = 0) => page.evaluate(([x, z, yaw]) => { Object.assign(game.me, { x, z, yaw }); game.view.yaw = yaw; }, [x, z, yaw]);
+const go = async (page, zone) => { await page.evaluate((z) => game.travel(z), zone); await page.waitForFunction((z) => game.zone.id === z, zone); await page.waitForTimeout(300); };
+const eventually = (page, fn, arg, timeout = 20000) => page.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
+
+
+const PARTS = {
+  async call({ a, b, check, player }) {
+  // Video call
+  await a.click('.person button.primary');
+  await b.waitForSelector('.ring');
+  check('No camera before the call is accepted', await b.evaluate(() => document.querySelectorAll('video').length === 0));
+  await b.click('.ring button.primary');
+  const moving = () => { const v = document.querySelectorAll('.tile:not(.own) video'); return v.length > 0 && [...v].every((x) => x.videoWidth > 0 && x.currentTime > 0.5); };
+  check('Video arrives at A', await eventually(a, moving)); check('Video arrives at B', await eventually(b, moving));
+
+  // Third person joins the group
+  const c = await player('de-DE', 'C');
+  await begin(c, 'Lama');
+  await eventually(c, () => game.others.size === 2); await eventually(b, () => game.others.size === 2);
+  await put(c, -43, -19, 3);
+  await b.waitForFunction(() => [...document.querySelectorAll('.person')].some((p) => p.textContent.includes('Lama')));
+  await b.locator('.person', { hasText: 'Lama' }).locator('button.primary').click();
+  await c.waitForSelector('.ring'); await c.click('.ring button:nth-child(2)');
+  const three = () => document.querySelectorAll('.tile').length === 3;
+  check('Group call with three', (await eventually(a, three)) && (await eventually(b, three)) && (await eventually(c, three)));
+  check('Pictures of the others arrive in the group', await eventually(c, moving));
+  await c.fill('#call-text', 'Hallo <b>Gruppe</b>'); await c.press('#call-text', 'Enter');
+  check('Group chat arrives as plain text', await eventually(a, () => document.querySelector('#call-log').textContent.includes('Hallo <b>Gruppe</b>')) && await eventually(b, () => document.querySelector('#call-log').textContent.includes('Lama')));
+  await a.screenshot({ path: `${OUT}/call.png` });
+  await c.click('#call-end');
+  check('The others stay when one hangs up', await eventually(a, () => document.querySelectorAll('.tile').length === 2));
+  await a.click('#call-end');
+  check('The call ends for the last one', await eventually(b, () => document.querySelector('#call').hidden));
+  check('The camera is off again', await a.evaluate(() => document.querySelectorAll('#call video').length === 0));
+
+  },
+  async quiz({ a, b, check, seen }) {
+  // A round against each other
+  await Promise.all([a, b].map((p) => go(p, 'grund')));
+  await Promise.all([a, b].map((p) => p.evaluate(() => game.panel.open('grund-math'))));
+  await a.waitForSelector('.modes'); await a.click('.modes button:nth-child(2)');
+  await b.waitForSelector('.rounds:not([hidden]) button'); await b.click('.rounds button');
+  await a.waitForSelector('#panel .primary:not([disabled])');
+  await a.waitForFunction(() => document.querySelectorAll('.names li').length === 2);
+  await a.click('#panel .primary');
+  const read = (p) => p.waitForSelector('.question span', { timeout: 15000 }).then((q) => q.textContent());
+  const [qa, qb] = await Promise.all([read(a), read(b)]);
+  check('Same questions for both', qa === qb, qa);
+  await a.screenshot({ path: `${OUT}/quiz.png` });
+  const solve = async (page, until) => {
+    while (Date.now() < until) {
+      const done = await page.evaluate(() => {
+        const q = document.querySelector('.question span')?.textContent, m = /^(\d+) (.) (\d+)$/.exec(q ?? '');
+        if (!m || document.querySelector('.answers .right')) return false;
+        const [x, y] = [Number(m[1]), Number(m[3])], v = { '+': x + y, '−': x - y, '·': x * y, ':': x / y }[m[2]];
+        [...document.querySelectorAll('.answers button')].find((b) => b.textContent === String(v))?.click();
+        return true;
+      });
+      await page.waitForTimeout(done ? 500 : 120);
+    }
+  };
+  await solve(a, Date.now() + 6000);
+  const points = await a.evaluate(() => Number(document.querySelector('.status strong').textContent));
+  check('Points of A arrive at B', points > 30 && await eventually(b, (n) => [...document.querySelectorAll('.names li')].some((li) => Number(li.textContent.split(': ')[1]) >= n), points), String(points));
+
+  check('The round ends for both', (await eventually(a, () => document.querySelector('.board h3')?.textContent === 'Gewonnen!', null, 75000)) && (await eventually(b, () => /wins/.test(document.querySelector('.board h3')?.textContent ?? ''))));
+  check('The result is on the public leaderboard', await eventually(a, () => !!document.querySelector('.ranks li.own strong') && [...document.querySelectorAll('.group .ranks li.own')].length === 1));
+  check('Others see it as well', await eventually(b, (id) => [...document.querySelectorAll('.group .ranks li')].some((li) => li.textContent.includes(`User ${id}`)), seen.id));
+  await a.screenshot({ path: `${OUT}/result.png` });
+  const kinds = {}; for (const e of relay.events.values()) kinds[e.kind] = (kinds[e.kind] ?? 0) + 1;
+  check('Statistics are encrypted', [...relay.events.values()].every((e) => !e.content.includes('game_start') && !e.content.includes('Turbo Zebra') || e.kind >= 30000), JSON.stringify(kinds));
+  },
+  async sport({ a, check }) {
+  await go(a, 'gym');
+  await a.evaluate(() => game.panel.open('gym-squat'));
+  await a.waitForSelector('#panel .primary'); await a.click('.columns .group .primary');
+  check('Motion tracking starts', await eventually(a, () => !!document.querySelector('.camera canvas') && !document.querySelector('.modes button').disabled, null, 60000));
+  await a.screenshot({ path: `${OUT}/sport.png` });
+  },
+};
+
+async function run(part, code) {
+  const errors = [], lines = [], browser = await chromium.launch({ channel: 'chrome', args: ARGS });
+  const check = (name, ok, extra = '') => { lines.push(`${ok ? '✓' : '✗'} ${name} ${extra}`); if (!ok) failed++; };
+  let sockets = 0;
+  const player = async (locale, name) => {
+    const context = await browser.newContext({ locale, viewport: { width: 1100, height: 700 }, permissions: ['camera', 'microphone'] }), page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });
+    page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`${name}: ${m.text()}`); });
+    page.on('pageerror', (e) => errors.push(`${name}: ${e.stack}`));
+    await page.goto(`http://localhost:${PORT}/#room=${code}`);
+    await page.waitForSelector('#start-board input');
+    return page;
+  };
+  try {
+    const [a, b] = await Promise.all([player('de-DE', 'A'), player('en-US', 'B')]);
+    await a.waitForTimeout(800);
+    await a.screenshot({ path: `${OUT}/start-de.png` });
+    check('German start screen', (await a.textContent('#start-board')).includes('Statistik erlauben'));
+    check('English start screen', (await b.textContent('#start-board')).includes('Allow statistics'));
+    check('Nothing is sent before consent', sockets === 0);
+    await Promise.all([begin(a, ''), begin(b, 'Turbo Zebra')]);
+    check('Players find each other', (await eventually(a, () => game.others.size === 1)) && (await eventually(b, () => game.others.size === 1)));
+    const seen = await b.evaluate(() => [...game.others.values()][0].profile);
+    check('Without a nickname the name comes from the key', seen.name === '' && /^[0-9a-f]{5}$/.test(seen.id), seen.id);
+    await put(a, -44, -20.5, 1.6); await put(b, -41.5, -20.5, -1.6);
+    await a.waitForSelector('.person');
+    check('Both see the nickname', (await a.textContent('.person')).includes('Turbo Zebra') && (await b.waitForSelector('.person').then((p) => p.textContent())).includes(`User ${seen.id}`));
+    await a.waitForTimeout(600);
+    await a.screenshot({ path: `${OUT}/meet.png` });
+    await PARTS[part]({ a, b, check, player, seen });
+    const before = await a.evaluate(() => game.others.size);
+    await b.close();
+    check('Whoever leaves disappears', await eventually(a, (n) => game.others.size === n - 1, before, 40000));
+  } catch (error) {
+    check('Test run', false, error.stack);
+  }
+  await browser.close();
+  console.log(`\n${part}\n${lines.join('\n')}\n${errors.length ? `Console:\n${[...new Set(errors)].slice(0, 20).join('\n')}` : 'No errors in the console'}`);
+}
+await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || p === ONLY).map((p, i) => run(p, 'TESTRAUM2' + 'ABC'[i])));
+server.kill();
+await relay.close();
+process.exit(failed ? 1 : 0);
