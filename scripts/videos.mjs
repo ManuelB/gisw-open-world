@@ -26,10 +26,12 @@ async function check(id, video) {
   if (!status.playableInEmbed) faults.push('may not be embedded');
   if (!about.isFamilySafe) faults.push('not marked as safe for families');
   if (countries && !countries.includes('US')) faults.push('blocked in the USA');
+  if (data.paidContentOverlay) faults.push('a company has paid for something in it');
   if (details.isLiveContent && details.isLive) faults.push('a live stream');
   const tracks = data.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
   const facts = { lang: video.lang, title: details.title, channel: details.author, seconds: +details.lengthSeconds, captions: ['de', 'en'].filter((l) => tracks.some((t) => t.languageCode.startsWith(l) && t.kind !== 'asr')) };
   if (countries && !countries.includes('DE')) facts.notIn = ['DE'];
+  if (data.adPlacements?.length) facts.ads = true; // YouTube may show advertisements with it
   return { faults, facts, text: details.shortDescription };
 }
 
@@ -39,7 +41,7 @@ for (const id of only.length ? only : Object.keys(list)) {
     const { faults, facts, text } = await check(id, video), news = facts && video.title ? ['title', 'channel', 'seconds'].filter((k) => facts[k] !== video[k]).map((k) => `${k}: ${video[k]} → ${facts[k]}`) : [];
     if (faults.length) bad++;
     if (news.length) changed++;
-    console.log(`${faults.length ? 'BAD ' : news.length ? 'news' : 'ok  '} ${id} ${facts ? `${Math.floor(facts.seconds / 60)}:${String(facts.seconds % 60).padStart(2, '0')} ${facts.channel} | ${facts.title}${facts.notIn ? ' | NOT IN GERMANY' : ''} | cc ${facts.captions}` : video.title ?? ''}${[...faults, ...news].map((f) => `\n       ${f}`).join('')}`);
+    console.log(`${faults.length ? 'BAD ' : news.length ? 'news' : 'ok  '} ${id} ${facts ? `${Math.floor(facts.seconds / 60)}:${String(facts.seconds % 60).padStart(2, '0')} ${facts.channel} | ${facts.title}${facts.notIn ? ' | NOT IN GERMANY' : ''}${facts.ads ? ' | ads' : ''} | cc ${facts.captions}` : video.title ?? ''}${[...faults, ...news].map((f) => `\n       ${f}`).join('')}`);
     if (show && text) console.log(`       ${text.replace(/\s+/g, ' ').slice(0, 420)}`);
     if (write && facts && !faults.length && list[id]) list[id] = { ...facts, checked: today };
   } catch (e) { console.log(`??   ${id} ${e.message}`); if (blocked) break; }

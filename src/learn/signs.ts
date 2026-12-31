@@ -12,7 +12,8 @@ export class Signs {
     this.material = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, uniforms: { size: { value: 0 }, limit: { value: 0 }, far: { value: far }, chosen: { value: -1 } },
       vertexShader: `attribute float n; uniform float size, limit, far, chosen; varying float seen, on;
-        void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; on = step(abs(n - chosen), .5);
+        void main() { vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; vec4 front = projectionMatrix * (p + vec4(0., 0., .5, 0.)); if (front.w > .1) gl_Position.z = front.z / front.w * gl_Position.w; // not hidden by the trunk it hangs on
+          on = step(abs(n - chosen), .5);
           seen = 1. - smoothstep(far * .7, far, -p.z); gl_PointSize = seen > 0. ? min(size / -p.z, limit) * (1. + on * .35) : 0.; }`,
       fragmentShader: `varying float seen, on;
         void main() { vec2 p = (gl_PointCoord - .5) * 2.; float d = length(p), w = fwidth(d); if (d > 1.) discard;
