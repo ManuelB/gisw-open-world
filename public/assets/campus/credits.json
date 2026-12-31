@@ -1,0 +1,11 @@
+{
+ "brick": "Brick Wall 09 by Rob Tuytel, Matterfield, CC0, https://polyhaven.com/a/brick_wall_09",
+ "concrete": "Concrete Wall 008 by Dario Barresi, Charlotte Baglioni, CC0, https://polyhaven.com/a/concrete_wall_008",
+ "relief": "Heights of the land: U.S. Geological Survey, 3D Elevation Program, public domain (work of the U.S. government), https://www.usgs.gov/3d-elevation-program",
+ "ground-grass": "Leafy Grass by Charlotte Baglioni, CC0, https://polyhaven.com/a/leafy_grass",
+ "ground-grain": "Asphalt 04 by Jenelle van Heerden, Sergej Majboroda, CC0, https://polyhaven.com/a/asphalt_04",
+ "ground-pavers": "Herringbone Pavement by Charlotte Baglioni, CC0, https://polyhaven.com/a/herringbone_pavement",
+ "ground-chips": "Wood Chip Path by Dimitrios Savva, CC0, https://polyhaven.com/a/wood_chip_path",
+ "ground-leaves": "Leaves Forest Ground by Dario Barresi, Dimitrios Savva, CC0, https://polyhaven.com/a/leaves_forest_ground",
+ "far-trees": "Pictures of the trees that src/world/campus/trees.ts builds"
+}
