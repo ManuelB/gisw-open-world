@@ -237,7 +237,7 @@ async function run(part, code) {
   let sockets = 0;
   const player = async (locale, name, url = `http://localhost:${PORT}/${code ? `#room=${code}` : ''}`, before) => {
     const context = await browser.newContext({ locale, viewport: { width: 1100, height: 700 }, permissions: ['camera', 'microphone'] }), page = await context.newPage();
-    await page.addInitScript(() => localStorage.setItem('gisw-open-world:videos', 'off')); // the learning videos have their own test
+    await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('gisw-open-world:videos', 'off'); }); // the learning videos have their own test
     await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; if (!navigator.mediaDevices) return; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
     page.setDefaultTimeout(40000); // several windows with 3D take a while to load on a busy computer
     page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });
@@ -265,9 +265,10 @@ async function run(part, code) {
     await a.waitForTimeout(600);
     await a.screenshot({ path: `${OUT}/meet.png` });
     await PARTS[part]({ a, b, check, player, seen });
-    const before = await a.evaluate(() => game.others.size);
+    // By name, because in some parts others leave at the same moment
+    const there = await eventually(a, () => [...game.others.values()].some((o) => o.profile?.name === 'Turbo Zebra'), null, 40000);
     await b.close();
-    check('Whoever leaves disappears', await eventually(a, (n) => game.others.size === n - 1, before, 40000));
+    check('Whoever leaves disappears', there && await eventually(a, () => ![...game.others.values()].some((o) => o.profile?.name === 'Turbo Zebra'), null, 40000));
   } catch (error) {
     check('Test run', false, error.stack);
   }
