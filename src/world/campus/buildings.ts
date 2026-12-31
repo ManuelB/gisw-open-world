@@ -4,7 +4,7 @@ import type { Point } from '../kit';
 import { coffers, Front, type Pane, type Signs } from './facade';
 import { type Looks, TONE } from './looks';
 import { portal, railing } from './main-building';
-import { grow, type Mold, type V3 } from './mold';
+import { fine, grow, type Mold, shift, type V3 } from './mold';
 import { ELEMENTARY, GYM, GYM_WALL, HALL, KIGA_ROOF, KIGA_WALL, LEVEL1, NEIGHBOUR, PITCH_FRONT, PITCH_Y, PLANT, PLAZA_Y, SCIENCE, SCIENCE_WALL, WEST_Y } from './plan';
 import type { Relief } from './relief';
 
@@ -119,6 +119,8 @@ export function hall(m: Mold, L: Looks, R: Relief): void {
     }
   }
   m.sweep(L.concrete, TONE.cream, front.slice(1), [[-0.2, -1.95], [0.75, -1.95], [0.8, -1.7], [0.55, 0.1], [0.1, 0.1], [0.1, LEVEL1 - 0.3]], { shade: [0.7, 0.8, 1, 1, 1, 1] });
+  const line = fine(front.slice(1), 1.5), inner = shift(line, -0.95); // paved edge: hides where the lawn ends
+  m.sweep(L.concrete, TONE.concrete, line, [[0.12, 0.025], [-0.9, 0.025]], { lift: (_x, _z, i) => R.floor(...inner[i]!) });
   const deck = m.face([-110.2, -121.6], [-103, -88.5]); railing(m, L, deck, 0.2, deck.length, LEVEL1, false);
   const north = m.face([-124.2, -131.8], [-111.3, -123.4]); railing(m, L, north, 0, north.length, LEVEL1 - 0.05, false);
 }

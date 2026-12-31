@@ -80,11 +80,11 @@ export async function build(): Promise<Zone> {
   const calm = swings(L, R), alive = animals(L, R, trees.filter((s) => s.x > -165 && s.x < 20 && s.z > -125 && s.z < 40 && s.kind !== 'conifer').map((s) => ({ x: s.x, z: s.z, r: SPECIES[s.kind].stem * s.size })));
   b.group.add(flags(L, R, clock), fallingLeaves(G.uniforms, touch), geese(clock), calm.group, alive.group);
 
-  G.grass.onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); const e = camera.matrixWorld.elements, l = Math.hypot(e[8]!, e[10]!) || 1; look.set(-e[8]! / l, 0, -e[10]! / l); };
+  // Before every picture, on the start screen as well, where main.ts does not call zone.update
+  G.grass.onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); const e = camera.matrixWorld.elements, l = Math.hypot(e[8]!, e[10]!) || 1; look.set(-e[8]! / l, 0, -e[10]! / l); wood.update(eye.x, eye.z, look.x, look.z); clock.value = wind.value = G.clock.value = performance.now() / 1000; };
   zone.update = (dt: number, seconds: number, people?: readonly THREE.Vector3[]) => {
     const self = people?.[0] ?? last; // without the list: main.ts asks for the ground below the player just before this
     me.x = self.x; me.z = self.z;
-    clock.value = wind.value = G.clock.value = seconds; wood.update(eye.x, eye.z, look.x, look.z);
     calm.update(dt, seconds, me); alive.update(dt, seconds, me);
   };
   return zone;
