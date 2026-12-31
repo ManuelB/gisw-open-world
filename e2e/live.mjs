@@ -13,6 +13,7 @@ const open = async (browser, name, options) => {
   await page.goto(`${url}#room=${room}`);
   await page.click('#start-board button.primary');
   await page.waitForSelector('#hud:not([hidden])');
+  await page.click('#panel .row button.primary'); // the film
   return page;
 };
 let failed = false;
@@ -21,10 +22,9 @@ const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
 const t = Date.now(), [a, b] = await Promise.all([open(browsers[0], 'desktop', { locale: 'de-DE', viewport: { width: 1200, height: 750 } }), open(browsers[1], 'phone', { ...phone, locale: 'en-US' })]);
 const met = (p) => p.waitForFunction(() => /^2 online$/.test(document.querySelector('#online').textContent), null, { timeout: 45000 }).then(() => true, () => false);
 check('Players meet through public relays', (await met(a)) && (await met(b)), `${((Date.now() - t) / 1000).toFixed(1)} s`);
-// Both start at the same place, so they can call each other at once.
-await a.click('.person button.primary'); await b.waitForSelector('.ring'); await b.click('.ring button.primary');
+// Both start at the same place, so the video chat starts by itself.
 const video = (p) => p.waitForFunction(() => { const v = document.querySelector('.tile:not(.own) video'); return v?.videoWidth > 0 && v.currentTime > 0.5; }, null, { timeout: 25000 }).then(() => true, () => false);
-check('Video call', (await video(a)) && (await video(b)));
+check('Video chat', (await video(a)) && (await video(b)));
 await b.screenshot({ path: `${out}/phone-call.png` }); await b.click('#call-end');
 await b.waitForTimeout(500); await b.screenshot({ path: `${out}/phone.png` });
 await a.click('#menu button:nth-child(1)'); await a.click('.modes button:nth-child(5)'); await a.waitForTimeout(600);

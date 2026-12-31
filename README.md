@@ -34,7 +34,8 @@ The quest book holds 25 quests. The story about a little griffin opens chapter b
 - The game only starts after consent to the statistics. They are encrypted for the operator and contain no names, chats, pictures or sound. "Settings" has a button to withdraw consent.
 - The leaderboards are public: nickname or "Player" plus five characters, score and time are stored on public Nostr relays. Nobody should use their real name.
 - The public campus is open to everyone on the internet. For a class, open a private room under "Settings" and share the link.
-- A call needs both sides to agree and to be close to each other. Camera and microphone are off before that. Players can be blocked, calls can be turned off. Text can only be written within a call.
+- The video chat starts by itself when players stand close to each other, for up to six people, and ends when they walk away. Only the browser asks for the camera, once. Nobody's picture is sent before both browsers have seen each other close by, and everyone who listens has a tile, also without a camera. Alone, the camera is off. Microphone and camera can be turned off, the chat can be left, players can be blocked, and "Do not disturb" stops chats from starting by themselves.
+- `PUBLIC_TALK` in `src/main.ts` decides whether this also happens on the public campus, where strangers can come along.
 - WebRTC shows the IP address to the other players. The relays and the STUN servers of Google and Cloudflare see it as well.
 - There is no TURN server. Behind a strict firewall, as many schools have, players may not find each other.
 

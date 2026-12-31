@@ -102,14 +102,22 @@ a { color: inherit; }
 .tile { margin: 0; position: relative; }
 .tile video { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px; background: #0b1f24; display: block; }
 .tile.own video { transform: scaleX(-1); }
+.tile.blind::before { content: '🙈'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 2rem; }
 .tile figcaption { position: absolute; left: .4rem; bottom: .3rem; font-size: .8rem; background: #14333ad9; padding: 0 .5rem; border-radius: 6px; }
 #call-log { max-height: 7rem; overflow: auto; font-size: .92rem; overflow-wrap: anywhere; }
 #call-chat { display: flex; gap: .4rem; }
-#call .row button { flex: 1; padding: .3em .5em; }
+#call .row button { flex: 1 1 auto; padding: .3em .4em; white-space: nowrap; font-size: .95rem; }
 #call [aria-pressed=false] { background: var(--brick); }
+#call-write { display: none; }
 .ring { position: fixed; z-index: 30; left: 50%; top: 18%; transform: translateX(-50%); width: min(26rem, calc(100% - 1.6rem)); background: var(--chalk); color: var(--ink); border-radius: 18px; padding: 1.1rem; display: grid; gap: .6rem; box-shadow: 0 18px 60px #000a; }
 .ring button { background: #17282d1f; flex: 1; }
 .ring button.primary { background: var(--sun); }
+/* While playing, only the faces stay. */
+body:has(#panel:not([hidden])) #call { width: auto; bottom: .4rem; right: .4rem; padding: .3rem; }
+body:has(#panel:not([hidden])) #call > :not(#call-tiles) { display: none; }
+body:has(#panel:not([hidden])) #call-tiles { display: flex; }
+body:has(#panel:not([hidden])) #call-tiles .tile { width: 5.6rem; }
+body:has(#panel:not([hidden])):has(#call:not([hidden])) #panel { padding-bottom: 5.4rem; }
 #toasts { position: fixed; top: 4.6rem; left: 50%; transform: translateX(-50%); display: grid; gap: .4rem; justify-items: center; z-index: 40; pointer-events: none; width: 90%; }
 .toast { background: var(--chalk); color: var(--ink); border-radius: 12px; padding: .45rem 1rem; box-shadow: 0 6px 24px #0006; }
 body:has(#panel:not([hidden])) #toasts { top: auto; bottom: 1.4rem; }
@@ -124,6 +132,18 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: 1.4rem; }
   #help { bottom: 1.6rem; font-size: .78rem; width: 94%; }
   .quests .tabs { display: grid; grid-template-columns: 1fr 1fr; }
   #people { top: 14.4rem; }
+  /* The lower half belongs to the thumbs. */
+  #call { top: 4.2rem; bottom: auto; width: calc(100% - 110px - 2.6rem); padding: .4rem; }
+  #call-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile figcaption { font-size: .66rem; left: .2rem; bottom: .2rem; padding: 0 .3rem; max-width: calc(100% - .4rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #call .row button span { display: none; }
+  #call-write { display: block; }
+  #call:not(.writing) #call-chat { display: none; }
+  #call-log { max-height: 3.2rem; font-size: .8rem; }
+  body:has(#call:not([hidden])) #people { top: auto; bottom: 7.6rem; }
+  body:has(#call:not([hidden])) .person:nth-child(n+2) { display: none; }
+  body:has(#panel:not([hidden])) #call { top: auto; }
+  #toasts { top: auto; bottom: 11rem; }
   #start { place-items: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -19,10 +19,9 @@ export type GameMessage =
 /** `sig` belongs to the statement in quests/log.ts: the sender was there when the receiver did this. */
 export interface WitnessMessage { kind: Shared; ref: string; at: number; sig: string }
 export type CallMessage =
-  | { t: 'invite'; id: string; members: string[] }
-  | { t: 'join' | 'decline' | 'leave'; id: string }
-  | { t: 'welcome'; id: string; members: string[] }
-  | { t: 'chat'; id: string; text: string };
+  /** "You are close to me and I would like to talk" — or no longer */
+  | { t: 'here'; on: boolean }
+  | { t: 'chat'; text: string };
 
 export const MAX_CALL = 6;
 export const MAX_PLAYERS = 12;
@@ -64,12 +63,8 @@ export function readGame(v: unknown): GameMessage | null {
   }
 }
 export function readCall(v: unknown): CallMessage | null {
-  if (!record(v) || !key(v.id)) return null;
-  const id = v.id;
-  switch (v.t) {
-    case 'invite': case 'welcome': return keys(v.members, MAX_CALL) ? { t: v.t, id, members: v.members } : null;
-    case 'join': case 'decline': case 'leave': return { t: v.t, id };
-    case 'chat': { const text = cleanText(v.text, 200); return text ? { t: 'chat', id, text } : null; }
-    default: return null;
-  }
+  if (!record(v)) return null;
+  if (v.t === 'here') return typeof v.on === 'boolean' ? { t: 'here', on: v.on } : null;
+  const text = v.t === 'chat' ? cleanText(v.text, 200) : '';
+  return text ? { t: 'chat', text } : null;
 }

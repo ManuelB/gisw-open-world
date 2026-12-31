@@ -21,7 +21,7 @@ import { CIRCLE, PLAN } from './world/campus';
 import { collide, inside, STEP, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
 
 document.documentElement.lang = lang;
-const WALK = 4.2, RUN = 8.5, MEET_M = 4, CALL_M = 14, RADIUS = 0.35;
+const WALK = 4.2, RUN = 8.5, MEET_M = 4, WAVE_M = 14, RADIUS = 0.35;
 
 interface Other { avatar: Avatar; profile: Profile; at: Position | null; x: number; y: number; z: number; yaw: number; waveUntil: number; stars: number }
 
@@ -48,7 +48,12 @@ const label = (p: Profile) => p.name || `${t('user')} ${p.id}`;
 const sign = (p: Profile, stars: number) => (stars > 1 ? `${rank(stars)[1]} ${label(p)}` : label(p));
 const nameOf = (user: string) => (user === net.self ? label(me.profile) : others.has(user) ? label(others.get(user)!.profile) : t('user'));
 
-const calls = new Calls({ net, nameOf, near: (user) => distance(user) < CALL_M, busy: () => dnd });
+/** On the public campus anybody can come along. `false`: there, both have to press a button first. Private rooms always start by themselves. */
+const PUBLIC_TALK = true;
+const calls = new Calls({
+  net, nameOf, me, others: () => new Map([...others].filter(([user]) => distance(user) < Infinity)),
+  auto: () => !dnd && (PUBLIC_TALK || !!roomCode()) && !document.querySelector('#panel:not([hidden]) .film'),
+});
 const panel = new GamePanel({ rounds, nameOf, get self() { return net.self; }, move: (exercise, phase) => { me.anim = Math.max(0, ANIMS.indexOf(exercise)); me.phase = phase; },
   finished: (result) => void quests.record({ t: 'game', ...result }), teamGoal: ({ ref, station, players }) => void quests.team(ref, station, players) });
 const quests = new Quests(net, { load: () => load('quests'), save: (text) => save('quests', text) });
@@ -372,7 +377,7 @@ function frame(now: number): void {
   const position: Position = { zone: here, x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase }, key = JSON.stringify([here, me.x.toFixed(2), me.z.toFixed(2), me.yaw.toFixed(1), anim, me.phase.toFixed(1)]);
   const pause = Math.max(110, others.size * 9);
   if (now - sentAt > (key === sentKey ? 2500 : pause)) { net.position(position); sentAt = now; sentKey = key; }
-  if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); rounds.tick(); }
+  if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); }
 }
 
 // ---------------------------------------------------------------- HUD
@@ -410,19 +415,19 @@ function hud(): void {
   if (near) prompt.textContent = key + (near.to ? (near.to === 'campus' ? t('leave') : t('enter', t(`zone_${near.to}`))) : near.talk ? `📜 ${say('Mit Greif sprechen', 'Talk to the griffin')}` : t('playGame', stationTitle(station!)));
   // People close by
   const close = panel.isOpen ? [] : [...others.keys()].filter((user) => distance(user) < MEET_M).sort((a, b) => distance(a) - distance(b)).slice(0, 3);
-  const signature = JSON.stringify(close.map((user) => [user, nameOf(user), calls.has(user), calls.active]));
+  const signature = JSON.stringify(close.map((user) => [user, nameOf(user), calls.has(user), calls.wanted, calls.asks(user)]));
   if (signature === seenPeople) return;
   seenPeople = signature;
   $('people').replaceChildren(...close.map((user) => el('div', { class: 'person' }, el('strong', {}, nameOf(user)), el('div', { class: 'row' },
     el('button', { onclick: () => { quests.wave(user); net.wave(user); me.waveUntil = performance.now() + 2000; } }, `👋 ${t('wave')}`),
-    !calls.has(user) && el('button', { class: 'primary', onclick: () => void calls.invite(user) }, `📹 ${t(calls.active ? 'addToCall' : 'call')}`),
+    !calls.has(user) && !calls.wanted && el('button', { class: calls.asks(user) ? 'primary' : '', onclick: () => calls.start() }, `📹 ${t('call')}`),
     el('button', { onclick: () => block(user) }, t('block'))))));
 }
 const stationTitle = (id: string) => t(id.includes('gym-') ? (`ex_${id.slice(4)}` as 'ex_squat') : (`sub_${id.split('-')[1]}` as 'sub_math'));
 
 function block(user: string): void {
   toast(t('blocked', nameOf(user)));
-  calls.left(user);
+  calls.drop(user);
   rounds.left(user);
   net.blocked.add(user);
   quests.left(user);
@@ -523,7 +528,7 @@ async function start(name: string, look: number): Promise<void> {
       if (!other.at || other.at.zone !== at.zone) Object.assign(other, { x: at.x, y: 0, z: at.z, yaw: at.yaw });
       other.at = at;
     },
-    wave(user) { const other = others.get(user); if (!other || distance(user) > CALL_M) return; other.waveUntil = performance.now() + 2000; quests.wavedAt(user); toast(`👋 ${t('waves', nameOf(user))}`); },
+    wave(user) { const other = others.get(user); if (!other || distance(user) > WAVE_M) return; other.waveUntil = performance.now() + 2000; quests.wavedAt(user); toast(`👋 ${t('waves', nameOf(user))}`); },
     game: (user, message) => rounds.receive(user, message),
     call: (user, message) => calls.receive(user, message),
     stream: (user, stream) => calls.stream(user, stream),
@@ -539,7 +544,8 @@ function texts(): void {
     el('button', { onclick: () => panel.leaderboards(), 'aria-label': t('boards') }, '🏆 ', el('span', {}, t('boards'))),
     el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))));
   $('tracker').addEventListener('click', () => book.open(book.pinned?.track));
-  $('call-mic').textContent = `🎙 ${t('mic')}`; $('call-cam').textContent = `📷 ${t('cam')}`; $('call-end').textContent = t('hangup'); $('call-send').textContent = t('send');
+  for (const [id, icon, text] of [['call-mic', '🎙', t('mic')], ['call-cam', '📷', t('cam')], ['call-end', '✕', t('hangup')]] as const) { $(id).replaceChildren(`${icon} `, el('span', {}, text)); $(id).setAttribute('aria-label', text); }
+  $('call-write').setAttribute('aria-label', t('chat')); $('call-send').textContent = t('send');
   $<HTMLInputElement>('call-text').placeholder = t('chat');
 }
 

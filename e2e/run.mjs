@@ -35,33 +35,56 @@ const solve = async (page, until) => {
 
 const PARTS = {
   async call({ a, b, check, player }) {
-  // Video call
-  await a.click('.person button.primary');
-  await b.waitForSelector('.ring');
-  check('No camera before the call is accepted', await b.evaluate(() => document.querySelectorAll('video').length === 0));
-  await b.click('.ring button.primary');
+  // Both already stand next to each other. Nobody has pressed anything.
   const moving = () => { const v = document.querySelectorAll('.tile:not(.own) video'); return v.length > 0 && [...v].every((x) => x.videoWidth > 0 && x.currentTime > 0.5); };
-  check('Video arrives at A', await eventually(a, moving)); check('Video arrives at B', await eventually(b, moving));
+  const alone = () => document.querySelector('#call').hidden && document.querySelectorAll('video').length === 0;
+  check('Video and sound start by themselves at A', await eventually(a, moving)); check('… and at B', await eventually(b, moving));
+  check('The browser was asked for the camera once', (await a.evaluate(() => asked)) === 1);
 
-  // Third person joins the group
+  // Walking away and coming back
+  await put(b, -20, -20.5);
+  check('Whoever walks away is out', (await eventually(a, alone)) && (await eventually(b, alone)));
+  check('Alone, the camera goes off', await eventually(a, () => tracks.every((x) => x.readyState === 'ended')));
+  await put(b, -41.5, -20.5, -1.6);
+  check('Coming back starts it again', (await eventually(a, moving)) && (await eventually(b, moving)));
+
+  // A third person joins the group. They only reach B, but talk to both.
   const c = await player('de-DE', 'C');
   await begin(c, 'Lama');
   await eventually(c, () => game.others.size === 2); await eventually(b, () => game.others.size === 2);
-  await put(c, -43, -19, 3);
-  await b.waitForFunction(() => [...document.querySelectorAll('.person')].some((p) => p.textContent.includes('Lama')));
-  await b.locator('.person', { hasText: 'Lama' }).locator('button.primary').click();
-  await c.waitForSelector('.ring'); await c.click('.ring button:nth-child(2)');
+  await put(c, -38.5, -20.5, 3);
   const three = () => document.querySelectorAll('.tile').length === 3;
-  check('Group call with three', (await eventually(a, three)) && (await eventually(b, three)) && (await eventually(c, three)));
-  check('Pictures of the others arrive in the group', await eventually(c, moving));
+  check('Group chat with three', (await eventually(a, three)) && (await eventually(b, three)) && (await eventually(c, three)));
+  check('Pictures of the others arrive in the group', (await eventually(c, moving)) && (await eventually(a, moving)));
   await c.fill('#call-text', 'Hallo <b>Gruppe</b>'); await c.press('#call-text', 'Enter');
   check('Group chat arrives as plain text', await eventually(a, () => document.querySelector('#call-log').textContent.includes('Hallo <b>Gruppe</b>')) && await eventually(b, () => document.querySelector('#call-log').textContent.includes('Lama')));
   await a.screenshot({ path: `${OUT}/call.png` });
   await c.click('#call-end');
-  check('The others stay when one hangs up', await eventually(a, () => document.querySelectorAll('.tile').length === 2));
-  await a.click('#call-end');
-  check('The call ends for the last one', await eventually(b, () => document.querySelector('#call').hidden));
-  check('The camera is off again', await a.evaluate(() => document.querySelectorAll('#call video').length === 0));
+  check('The others stay when one leaves', await eventually(a, () => document.querySelectorAll('.tile').length === 2));
+  await c.waitForTimeout(1500);
+  check('Whoever leaves is not pulled back in', await c.evaluate(alone) && await c.evaluate(() => [...document.querySelectorAll('.person button')].some((x) => /Videochat/.test(x.textContent))));
+  await c.locator('.person button', { hasText: 'Videochat' }).first().click();
+  check('… but can come back', await eventually(c, three));
+  await c.close();
+
+  // Somebody who refuses the camera is asked once, can read and write, and everyone sees that they are there.
+  const d = await player('de-DE', 'D');
+  await d.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { asked++; throw new DOMException('no', 'NotAllowedError'); }; });
+  await begin(d, 'Igel');
+  await eventually(d, () => game.others.size === 2);
+  await put(d, -43, -19, 3);
+  check('Without a camera: is asked once, sees the others', (await eventually(d, moving)) && await d.evaluate(() => asked) === 1);
+  check('… and the others see that somebody is there', await eventually(a, () => [...document.querySelectorAll('.tile.blind')].some((x) => x.textContent.includes('Igel'))));
+
+  // During a game the faces stay small.
+  await a.evaluate(() => game.panel.open('kiga-math')); await a.setViewportSize({ width: 390, height: 780 }); await a.waitForTimeout(500);
+  await a.screenshot({ path: `${OUT}/call-game-phone.png` });
+  await a.keyboard.press('Escape'); await a.waitForTimeout(300); await a.screenshot({ path: `${OUT}/call-phone.png` });
+  check('On a phone the lower half stays free for walking', await a.evaluate(() => { const r = document.querySelector('#call').getBoundingClientRect(); return r.bottom < innerHeight / 2 && r.right <= innerWidth && r.left > 0; }));
+  // Blocked: no picture, no text, in either direction
+  await a.locator('.person', { hasText: 'Igel' }).locator('button', { hasText: 'Blockieren' }).click();
+  check('Whoever is blocked is out at once', await eventually(d, () => ![...document.querySelectorAll('.tile')].some((x) => /Nutzer/.test(x.textContent))) && await a.evaluate(() => document.querySelectorAll('.tile').length === 2));
+  await d.close();
 
   },
   async quiz({ a, b, check, seen }) {
@@ -156,6 +179,7 @@ async function run(part, code) {
   let sockets = 0;
   const player = async (locale, name) => {
     const context = await browser.newContext({ locale, viewport: { width: 1100, height: 700 }, permissions: ['camera', 'microphone'] }), page = await context.newPage();
+    await page.addInitScript(() => { globalThis.asked = 0; globalThis.tracks = []; const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (wish) => { asked++; const media = await get(wish); tracks.push(...media.getTracks()); return media; }; });
     page.setDefaultTimeout(15000);
     page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`${name}: ${m.text()}`); });
