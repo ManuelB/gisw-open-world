@@ -163,8 +163,8 @@ export function plant(kind: 'bush' | 'hedge' | 'reed' | 'flowers', seed = 1): TH
 
 export const wind = { value: 0 };
 /** One material for every leaf and trunk of the campus. `far`: metres at which the picture of the tree takes over. */
-export function leafMaterial(far = 0): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ map: leafAtlas(), vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78 });
+export function leafMaterial(far = 0): THREE.MeshLambertMaterial { // many leaves lie on top of each other, so their light must be cheap
+  const material = new THREE.MeshLambertMaterial({ map: leafAtlas(), vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide });
   material.defines = { ...material.defines, ...(far && { FAR: far.toFixed(1) }) };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.wind = wind;
@@ -182,15 +182,16 @@ export function leafMaterial(far = 0): THREE.MeshStandardMaterial {
           #endif
           // Leaves and trunks right in front of the camera become transparent, so that nobody loses sight of the player
           vec3 there = (instanceMatrix * vec4(transformed, 1.)).xyz; float cover = distance(there, cameraPosition), off = length(cross(normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), there - cameraPosition));
-          vFade = max(vFade, max(1. - smoothstep(1.6, 4.2, cover), (1. - smoothstep(5.5, 7., cover)) * (1. - smoothstep(.9, 2.2, off))) * .94);
+          vFade = max(vFade, max(1. - smoothstep(1.6, 4.2, cover), (1. - smoothstep(5.5, 7., cover)) * (1. - smoothstep(.9, 2.2, off))) * mix(.94, 1.02, vLeaf));
         #endif`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; varying float vLeaf;')
       .replace('#include <map_fragment>', `float thin = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))); // cards seen from the side look like stripes
         float gone = max(vFade, vLeaf * (1. - smoothstep(.06, .34, thin)) * .97); if (gone > .01 && gone > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
-        vec4 leaf = texture2D(map, vMapUv); vec2 px = fwidth(vMapUv) * vec2(2048., 1024.); leaf.a *= 1. + max(0., .5 * log2(max(dot(px, px), 1.))) * .3; diffuseColor *= leaf;`)
+        vec4 leaf = texture2D(map, vMapUv); vec2 px = fwidth(vMapUv) * vec2(2048., 1024.); leaf.a *= 1. + max(0., .5 * log2(max(dot(px, px), 1.))) * .3; diffuseColor *= leaf; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, .86);`)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       // The sun shines through the leaves
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= 1. + .4 * vLeaf;
         #if NUM_DIR_LIGHTS > 0
           reflectedLight.directDiffuse += vLeaf * diffuseColor.rgb * directionalLights[0].color * (.05 + .16 * pow(max(0., -dot(normalize(vViewPosition), directionalLights[0].direction)), 4.));
         #endif`);
@@ -233,7 +234,7 @@ export function forest(trees: Tree[], picture: THREE.Texture, touch: boolean): F
   trees.forEach((t, i) => { const f = lots[KINDS.indexOf(t.kind)]!.frame; root.set([t.x, t.y, t.z, t.yaw], i * 4); look.set([f.r * 2 * t.size, f.h * t.size, KINDS.indexOf(t.kind), i % 2], i * 4); color.set(t.tint).toArray(tint, i * 3); });
   geometry.setAttribute('root', new THREE.InstancedBufferAttribute(root, 4)); geometry.setAttribute('look', new THREE.InstancedBufferAttribute(look, 4)); geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(tint, 3));
   geometry.instanceCount = trees.length;
-  const flat = new THREE.MeshStandardMaterial({ map: picture, alphaTest: 0.4, roughness: 0.9, side: THREE.DoubleSide });
+  const flat = new THREE.MeshLambertMaterial({ map: picture, alphaTest: 0.4, side: THREE.DoubleSide });
   flat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 root; attribute vec4 look; attribute vec3 tint; varying vec3 vTint; varying float vFade; varying vec3 vRound;')
       .replace('#include <beginnormal_vertex>', `vec3 toCamera = cameraPosition - root.xyz; vec2 dir = normalize(toCamera.xz); vec3 right = vec3(dir.y, 0., -dir.x), rise = normalize(vec3(0., 1., 0.) + .35 * vec3(-dir.x, 0., -dir.y) * clamp(toCamera.y / length(toCamera), 0., 1.));
@@ -243,7 +244,8 @@ export function forest(trees: Tree[], picture: THREE.Texture, touch: boolean): F
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vFade; varying vec3 vRound;')
       .replace('#include <map_fragment>', `if (vFade > .01 && vFade > 1. - fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
         vec4 leaf = texture2D(map, vMapUv); vec2 px = fwidth(vMapUv) * vec2(2048., 512.); leaf.a *= 1. + max(0., .5 * log2(max(dot(px, px), 1.))) * .22;
-        float high = max(leaf.r, max(leaf.g, leaf.b)), grey = 1. - smoothstep(.05, .16, (high - min(leaf.r, min(leaf.g, leaf.b))) / max(high, .01)); leaf.rgb *= mix(vec3(1.), vTint, grey); diffuseColor *= leaf;`)
+        float high = max(leaf.r, max(leaf.g, leaf.b)), grey = 1. - smoothstep(.05, .16, (high - min(leaf.r, min(leaf.g, leaf.b))) / max(high, .01)); leaf.rgb *= mix(vec3(1.), vTint, grey); diffuseColor *= leaf; diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, .86);`)
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= 1.4;')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(vRound, 0.)).xyz); vec3 nonPerturbedNormal = normal;');
   };
   flat.defines = { ...flat.defines, FAR: FAR.toFixed(1) };
@@ -257,6 +259,7 @@ export function forest(trees: Tree[], picture: THREE.Texture, touch: boolean): F
     lx = x; lz = z; la = dx; lb = dz;
     for (const { mine, mesh, max } of lots) {
       let n = 0;
+      mine.sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - (b.x - x) ** 2 - (b.z - z) ** 2); // near trees first: they hide the leaves behind them
       for (const t of mine) {
         const u = t.x - x, v = t.z - z, d = u * u + v * v;
         if (n >= max || d > (FAR + 2.5) ** 2 || (d > 600 && u * dx + v * dz < Math.sqrt(d) * 0.4)) continue;

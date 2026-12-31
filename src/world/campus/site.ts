@@ -170,12 +170,12 @@ export function site(s: Site): void {
 
   // Greentop: court lines, hoops, tables, stones, circle of friends
   for (const [x, z, yaw] of [[-27.8, -46.5, -1.78], [-30.2, -60.4, -1.78], [-47.5, -75.4, 0.25]] as const) hoop(s, x, z, yaw);
-  const court = (x: number, z: number, yaw: number) => {
+  const court = (x: number, z: number, yaw: number, wide = true) => {
     const p = (u: number, v: number): Point => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v], white = '#f1f1ea';
     strip(s, [p(-1.8, 0), p(-1.8, 5.2), p(1.8, 5.2), p(1.8, 0)], 0.07, white); strip(s, Array.from({ length: 13 }, (_, i) => p(Math.cos((i / 12) * Math.PI) * 1.8, 5.2 + Math.sin((i / 12) * Math.PI) * 1.8)), 0.07, white);
-    strip(s, [p(-5.6, 0), ...Array.from({ length: 17 }, (_, i) => p(-Math.cos((i / 16) * Math.PI) * 5.6, 1.4 + Math.sin((i / 16) * Math.PI) * 6)), p(5.6, 0)], 0.07, white);
+    if (wide) strip(s, [p(-5.6, 0), ...Array.from({ length: 17 }, (_, i) => p(-Math.cos((i / 16) * Math.PI) * 5.6, 1.4 + Math.sin((i / 16) * Math.PI) * 6)), p(5.6, 0)], 0.07, white);
   };
-  court(-28.6, -46.7, -1.78); court(-31, -60.6, -1.78);
+  court(-28.6, -46.7, -1.78); court(-28.2, -61.2, -1.78, false);
   // Games painted on the floor
   const tint = ['#e8c33c', '#d95f3b', '#4a8ec2', '#8a5a9c', '#f1f1ea'];
   for (let i = 0; i < 8; i++) for (const k of i % 3 === 1 ? [-0.31, 0.31] : [0]) { const x = -45.2 + 0.207 * i * 0.62 + 0.978 * k, z = -45 + 0.978 * i * 0.62 - 0.207 * k, a = 0.28; strip(s, [[x - 0.978 * a, z + 0.207 * a], [x + 0.978 * a, z - 0.207 * a]], 0.56, tint[i % 4]!, { lift: 0.01 }); }

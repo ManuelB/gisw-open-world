@@ -190,7 +190,7 @@ function blades(uniforms: Record<string, THREE.IUniform>, touch: boolean): THREE
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('bend', new THREE.Float32BufferAttribute(bend, 1));
-  const material = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
+  const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { reach: { value: RADIUS } });
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
