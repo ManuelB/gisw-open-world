@@ -66,11 +66,16 @@ export function bin(mk: Maker, x: number, y: number, z: number, w: number, h: nu
   mk.box(stuff, w + 0.012, 0.022, d + 0.012, x, y + h - 0.016, z, tint, 0.006);
   mk.box('paint', 0.07, 0.022, 0.006, x, y + h * 0.62, z + d / 2, '#fbf7ec', 0.002);
 }
+const smooth = (points: [number, number][], n: number): [number, number][] => { // more rings along the same outline
+  const curve = new THREE.CatmullRomCurve3(points.map(([r, y]) => new THREE.Vector3(r, y, 0)));
+  return Array.from({ length: n + 1 }, (_, i) => { const p = curve.getPoint(i / n); return [Math.max(0.001, p.x), Math.max(points[0]![1], p.y)] as [number, number]; });
+};
+const BAG = smooth([[0.001, 0], [0.34, 0.005], [0.47, 0.07], [0.52, 0.2], [0.47, 0.36], [0.34, 0.5], [0.18, 0.6], [0.06, 0.66], [0.001, 0.67]], 16);
 /** Beanbag of six pieces of cloth, with a hollow where somebody has just been sitting */
 export function beanbag(mk: Maker, x: number, z: number, yaw: number, a: Tint, b: Tint, size = 1): void {
   mk.at(x, 0, z, yaw, () => {
     for (let i = 0; i < 6; i++) {
-      const wedge = turned([[0.001, 0], [0.34, 0.005], [0.47, 0.07], [0.52, 0.2], [0.47, 0.36], [0.34, 0.5], [0.18, 0.6], [0.06, 0.66], [0.001, 0.67]], 5, (i * Math.PI) / 3, ((i + 1) * Math.PI) / 3), p = wedge.attributes.position!;
+      const wedge = turned(BAG, 7, (i * Math.PI) / 3, ((i + 1) * Math.PI) / 3), p = wedge.attributes.position!;
       for (let k = 0; k < p.count; k++) { const px = p.getX(k), py = p.getY(k), pz = p.getZ(k), sit = Math.exp(-((px * px) / 0.08 + (pz - 0.16) ** 2 / 0.07)); p.setY(k, py * (1 - 0.5 * sit)); p.setZ(k, pz * 1.06 - py * 0.1); }
       wedge.computeVertexNormals();
       mk.add('cloth', wedge, i % 2 ? a : b, 0, 0, 0, { sx: size, sy: size, sz: size });
@@ -108,10 +113,6 @@ export function owlToy(mk: Maker, x: number, y: number, z: number, yaw: number, 
 function striped(mk: Maker, profile: [number, number][], sides: number, x: number, y: number, z: number, turn: Turn, first = 0): void {
   for (let i = 0; i < profile.length - 1; i++) mk.add('paint', turned(profile, sides, 0, Math.PI * 2, i), (i + first) % 2 ? '#2b2a30' : '#f6f2e8', x, y, z, turn);
 }
-const smooth = (points: [number, number][], n: number): [number, number][] => { // more rings along the same outline
-  const curve = new THREE.CatmullRomCurve3(points.map(([r, y]) => new THREE.Vector3(r, y, 0)));
-  return Array.from({ length: n + 1 }, (_, i) => { const p = curve.getPoint(i / n); return [Math.max(0.001, p.x), p.y] as [number, number]; });
-};
 /** Rocking zebra, the mascot of the group. Looks to +z, about 1.1 m tall. */
 export function rockingZebra(mk: Maker): void {
   striped(mk, smooth([[0.001, -0.36], [0.12, -0.33], [0.165, -0.18], [0.155, 0], [0.16, 0.16], [0.12, 0.3], [0.001, 0.36]], 19), 14, 0, 0.62, 0, { rx: Math.PI / 2 });
@@ -191,5 +192,5 @@ export function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 /** Hangs a picture with two pegs from a cord */
 export function pinned(mk: Maker, picture: Tile, x: number, y: number, z: number, w: number, tilt: number, peg: Tint): void {
-  mk.at(x, y, z, 0, () => { mk.picture(picture, w, 0, -w / picture.ratio / 2, 0.004); for (const s of [-1, 1]) mk.box('wood', 0.012, 0.05, 0.016, s * w * 0.36, -0.022, 0.006, peg, 0.003); }, { rz: tilt });
+  mk.at(x, y, z, 0, () => { const h = w / picture.ratio; mk.picture(picture, w, 0, -h / 2 - 0.012, 0.009); mk.box('paint', w + 0.05, h + 0.05, 0.004, 0, -h - 0.037, 0.003, peg, 0.001); for (const s of [-1, 1]) mk.box('wood', 0.012, 0.05, 0.016, s * w * 0.36, -0.022, 0.012, MAPLE, 0.003); }, { rz: tilt });
 }

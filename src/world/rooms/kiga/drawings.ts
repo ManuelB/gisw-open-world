@@ -253,13 +253,13 @@ export function chalks(): { sheet: Sheet; tiles: Chalk } {
     words(c, say('bei den', 'to the'), w / 2 + 10, 186, 52, sky, { italic: true, weight: 400 }); dusty(c, w, h, 4, 0.045);
   });
   // The ghosts have names. They are sounds, not names of children.
-  const names = ['Buh', 'Huhu', 'Hui', 'Uuuh', 'Wusch', 'Hihi'].map((name, i) => s.tile(140, 62, (c, w, h) => { const q = [mint, rose, peach, cream, sky, '#d7b4e8'][i]!; words(c, name, w / 2, 40, 38, q, { italic: true, weight: 400 }); line(c, q, 2.6, () => { c.moveTo(26, 52); c.bezierCurveTo(54, 44, 84, 60, 112, 49); c.arc(108, 46, 4, 0, 5); }); dusty(c, w, h, i, 0.04); }));
+  const names = ['Buh', 'Huhu', 'Hui', 'Uuuh', 'Wusch', 'Hihi'].map((name, i) => s.tile(140, 62, (c, w, h) => { const q = [mint, rose, peach, cream, sky, '#d7b4e8'][i]!; words(c, name, w / 2, 41, 40, q, { italic: true }); line(c, q, 2.6, () => { c.moveTo(26, 52); c.bezierCurveTo(54, 44, 84, 60, 112, 49); c.arc(108, 46, 4, 0, 5); }); dusty(c, w, h, i, 0.025); }));
   const day = s.tile(330, 200, (c, w, h) => {
-    words(c, say('Heute ist', 'Today is'), w / 2, 44, 36, sky, { weight: 400 }); words(c, new Date().toLocaleDateString(lang, { weekday: 'long' }), w / 2, 98, 52, peach, { max: 310 });
+    words(c, say('Heute ist', 'Today is'), w / 2, 44, 38, sky); words(c, new Date().toLocaleDateString(lang, { weekday: 'long' }), w / 2, 98, 52, peach, { max: 310 });
     c.save(); c.translate(w / 2, 150); for (let i = 0; i < 12; i++) line(c, cream, 4, () => { const a = i * 0.524; c.moveTo(Math.cos(a) * 28, Math.sin(a) * 28); c.lineTo(Math.cos(a) * (i % 2 ? 40 : 46), Math.sin(a) * (i % 2 ? 40 : 46)); }); line(c, cream, 5, () => c.arc(0, 0, 21, 0, 7)); dot(c, cream, -7, -4, 2.6); dot(c, cream, 7, -4, 2.6); line(c, cream, 3, () => c.arc(0, 1, 10, 0.4, 2.7)); c.restore(); dusty(c, w, h, 7, 0.045);
   });
   const sums = s.tile(250, 200, (c, w, h) => {
-    [['1 + 1 = 2', rose], ['2 + 1 = 3', mint], ['2 + 2 = ?', cream]].forEach(([text, q], i) => words(c, text!, w / 2, 52 + i * 58, 48, q!, { weight: 400 })); dusty(c, w, h, 8, 0.045);
+    [['1 + 1 = 2', rose], ['2 + 1 = 3', mint], ['2 + 2 = ?', cream]].forEach(([text, q], i) => words(c, text!, w / 2, 52 + i * 58, 50, q!)); dusty(c, w, h, 8, 0.045);
   });
   const garden = s.tile(420, 200, (c, w, h) => { // along the lower edge of the board
     for (let i = 0; i < 7; i++) { const x = 34 + i * 58, y = 78 + (i % 3) * 20, q = [rose, cream, '#d7b4e8', peach][i % 4]!; line(c, mint, 5, () => { c.moveTo(x, h); c.quadraticCurveTo(x + (i % 2 ? 12 : -12), 150, x, y); c.moveTo(x, 164); c.quadraticCurveTo(x + 18, 150, x + 24, 136); }); for (let k = 0; k < 6; k++) line(c, q, 4, () => c.ellipse(x + Math.cos(k * 1.05) * 15, y + Math.sin(k * 1.05) * 15, 11, 7, k * 1.05, 0, 7)); dot(c, cream, x, y, 6); }
@@ -268,7 +268,7 @@ export function chalks(): { sheet: Sheet; tiles: Chalk } {
   const animals = s.tile(250, 200, (c, w, h) => { line(c, white, 4, () => { c.moveTo(20, 186); c.lineTo(230, 186); }); zebra(c, 24, 16, 0.98, '#e9ebe6'); dusty(c, w, h, 12, 0.05); });
   const tree = s.tile(494, 380, (c) => { // wall painting above the tower
     c.scale(0.95, 0.95); 
-    dot(c, '#f6c65b', 418, 92, 54); c.globalAlpha = 0.35; dot(c, '#f6c65b', 418, 92, 74); c.globalAlpha = 1;
+    dot(c, '#fff0b0', 418, 92, 76); dot(c, '#ffd84a', 418, 92, 56);
     dot(c, '#b9cf7c', 120, 420, 220, 74); dot(c, '#a4c169', 400, 424, 240, 66);
     line(c, '#8a5a35', 26, () => { c.moveTo(196, 372); c.bezierCurveTo(206, 290, 186, 240, 200, 190); }); line(c, '#8a5a35', 13, () => { c.moveTo(196, 262); c.quadraticCurveTo(150, 210, 116, 150); c.moveTo(198, 236); c.quadraticCurveTo(250, 200, 284, 140); });
     const r = seeded(17); for (let i = 0; i < 150; i++) { const a = r() * 6.3, k = Math.sqrt(r()), x = 200 + Math.cos(a) * k * 168, y = 118 + Math.sin(a) * k * 82; dot(c, ['#7fae52', '#94be5e', '#6a9a45', '#d9b33e', '#de8a3a'][Math.floor(r() * 5)]!, x, y, 14 + r() * 10, 9 + r() * 7, r() * 3); }
@@ -316,12 +316,26 @@ export function foliage(): THREE.CanvasTexture {
   s.tile(256, 256, (c) => { for (let i = 0; i < 190; i++) { const a = r() * 6.3, k = Math.sqrt(r()) * 112; c.save(); c.translate(128 + Math.cos(a) * k, 128 + Math.sin(a) * k); c.rotate(r() * 6); const l = 62 + r() * 38; dot(c, `rgb(${l * 2.4},${l * 2.4},${l * 2.4})`, 0, 0, 12, 7); c.restore(); } });
   return s.texture();
 }
+/** Soft dark spot: shade below a tree */
+export function blot(): THREE.CanvasTexture {
+  const s = new Sheet('blot', 64, 64), g = s.c.createRadialGradient(32, 32, 4, 32, 32, 32); g.addColorStop(0, 'rgba(38,34,14,.62)'); g.addColorStop(0.55, 'rgba(38,34,14,.34)'); g.addColorStop(1, 'rgba(38,34,14,0)');
+  s.c.fillStyle = g; s.c.fillRect(0, 0, 64, 64);
+  return s.texture();
+}
+/** Meadow in front of the window, as brown and green as the edge of the photo behind it, with fallen leaves and shade below the trees */
+export function meadow(): THREE.CanvasTexture {
+  const s = new Sheet('meadow', 512, 1024), r = seeded(5), { c } = s;
+  c.fillStyle = '#93874c'; c.fillRect(0, 0, 512, 1024);
+  for (let i = 0; i < 9000; i++) { c.globalAlpha = 0.35; c.fillStyle = ['#7d7d3c', '#a89a58', '#6d7434', '#b0a468'][i % 4]!; c.fillRect(r() * 512, r() * 1024, 2 + r() * 5, 1 + r() * 2); }
+  for (let i = 0; i < 700; i++) { c.globalAlpha = 0.8; dot(c, ['#d9a02c', '#c8682a', '#b8482c'][i % 3]!, r() * 512, r() * 1024, 1.4, 1); }
+  return s.texture();
+}
 /** Speckled vinyl. Grey-blue with a hint of violet, as in the group room */
 export function vinyl(): THREE.CanvasTexture {
   const s = new Sheet('vinyl', 256, 256), r = seeded(3);
   s.tile(256, 256, () => {});
-  s.c.fillStyle = '#b3b2c4'; s.c.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1500; i++) { s.c.fillStyle = ['#9d9cb2', '#c9c8d6', '#8f90a8', '#d8d6df'][i % 4]!; s.c.globalAlpha = 0.4; const q = 0.8 + r() * 1.5; s.c.fillRect(r() * 256, r() * 256, q, q); }
+  s.c.fillStyle = '#c5c3bc'; s.c.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 1500; i++) { s.c.fillStyle = ['#adadaa', '#d9d7cf', '#9fa2a6', '#e6e3da'][i % 4]!; s.c.globalAlpha = 0.4; const q = 0.8 + r() * 1.5; s.c.fillRect(r() * 256, r() * 256, q, q); }
   const texture = s.texture(); texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   return texture;
 }

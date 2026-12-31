@@ -118,30 +118,34 @@ export class Maker {
       }
       return sum / weight;
     };
+    const pictures = ['chalk', 'papers', 'gallery']; // too few corners for soft shadows
     for (const [stuff, { position: p, normal: q, color: k }] of this.lots) {
       if (skip.includes(stuff)) continue;
       for (let i = 0; i < p.length; i += 3) {
-        const light = 1 - 0.72 * hidden(p[i]!, p[i + 1]!, p[i + 2]!, q[i]!, q[i + 1]!, q[i + 2]!);
+        const light = 1 - (stuff === 'wall' ? 0.5 : pictures.includes(stuff) ? 0.2 : 0.72) * hidden(p[i]!, p[i + 1]!, p[i + 2]!, q[i]!, q[i + 1]!, q[i + 2]!);
         k[i] = k[i]! * light; k[i + 1] = k[i + 1]! * light ** 1.04; k[i + 2] = k[i + 2]! * light ** 1.1; // shadows in a room full of wood are warm
       }
     }
     return hidden;
   }
-  /** One mesh per material */
-  finish(materials: Record<string, THREE.Material>, flat: string[] = []): THREE.Mesh[] {
-    return [...this.lots].map(([stuff, lot]) => {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(lot.position, 3));
+  /** One mesh per material, two if parts of it stand where the sun never comes: those need no shadow. */
+  finish(materials: Record<string, THREE.Material>, flat: string[] = [], dark: (x: number, y: number, z: number) => boolean = () => false): THREE.Mesh[] {
+    return [...this.lots].flatMap(([stuff, lot]) => {
+      const geometry = new THREE.BufferGeometry(), sunny: number[] = [], hidden: number[] = [], p = lot.position;
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(lot.normal, 3));
       geometry.setAttribute('uv', new THREE.Float32BufferAttribute(lot.uv, 2));
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(lot.color, 3));
-      geometry.setIndex(lot.index);
-      const mesh = new THREE.Mesh(geometry, materials[stuff]);
-      mesh.name = stuff;
-      mesh.receiveShadow = true;
-      mesh.castShadow = !flat.includes(stuff);
-      mesh.userData.live = true; // already merged, `bake` has nothing to do here
-      return mesh;
+      for (let i = 0; i < lot.index.length; i += 3) { const k = lot.index[i]! * 3; (flat.includes(stuff) || (stuff !== 'wall' && stuff !== 'ceiling' && dark(p[k]!, p[k + 1]!, p[k + 2]!)) ? hidden : sunny).push(lot.index[i]!, lot.index[i + 1]!, lot.index[i + 2]!); }
+      return [sunny, hidden].filter((index) => index.length).map((index) => {
+        const mesh = new THREE.Mesh(index === sunny ? geometry : new THREE.BufferGeometry().copy(geometry), materials[stuff]);
+        mesh.geometry.setIndex(index);
+        mesh.name = stuff;
+        mesh.receiveShadow = true;
+        mesh.castShadow = index === sunny;
+        mesh.userData.live = true; // already merged, `bake` has nothing to do here
+        return mesh;
+      });
     });
   }
 }
@@ -221,7 +225,7 @@ export function cushion(w: number, d: number, h: number, detail = 16): THREE.Buf
   return pad;
 }
 /** Subdivided wall, so that corners can become darker. Around its middle, facing +z */
-export const wallpaper = (w: number, h: number) => new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / 0.4)), Math.max(1, Math.round(h / 0.3)));
+export const wallpaper = (w: number, h: number) => new THREE.PlaneGeometry(w, h, Math.max(1, Math.round(w / 0.26)), Math.max(1, Math.round(h / 0.22)));
 export function roundRect(w: number, h: number, r: number | [number, number, number, number], x = -w / 2, y = -h / 2): THREE.Shape {
   const [a, b, c, d] = typeof r === 'number' ? [r, r, r, r] : r, shape = new THREE.Shape(); // bottom left, bottom right, top right, top left
   shape.moveTo(x + a, y); shape.lineTo(x + w - b, y); if (b) shape.absarc(x + w - b, y + b, b, -Math.PI / 2, 0, false);
