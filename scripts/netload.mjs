@@ -91,6 +91,7 @@ class After {
   constructor(n, i, net) { Object.assign(this, { i, net, interest: new Interest() }); }
   send(p, now, pictures) {
     const receivers = new Map(pictures.map((picture, j) => [j, { at: picture?.last ?? null, hops: this.net.paths[this.i][j].length - 1 }]).filter(([j]) => j !== this.i));
+    for (const receiver of receivers.values()) receiver.lossy = receiver.hops === 1; // see src/lane.ts
     const to = this.interest.due(p, now, receivers);
     return to.length ? { to, bytes: encodePosition(p, now).length } : null;
   }
@@ -128,7 +129,7 @@ function run(Version, n, scene) {
         for (let j = 0; j < n; j++) { count(j, 'sent', sent[j], bytes); count(j, 'got', got[j], bytes); if (j !== i) post(i, j, heard, hops[j], now); }
       } else for (const j of out.to === 'all' ? children.keys() : out.to) {
         if (j === i) continue;
-        const way = net.paths[i][j], bytes = way.length > 2 ? relayed(out.bytes) : packet(action(out.bytes));
+        const way = net.paths[i][j], bytes = way.length > 2 ? relayed(out.bytes) : packet(Version === After ? out.bytes : action(out.bytes));
         if (on && way.length > 2) load[i].signs++;
         for (let k = 1; k < way.length; k++) { count(way[k - 1], 'sent', 1, bytes); count(way[k], 'got', 1, bytes); }
         post(i, j, heard, way.length - 1, now);
@@ -151,7 +152,7 @@ function run(Version, n, scene) {
   return { sent: mean('sent'), got: mean('got'), up: (mean('up') * 8) / 1000, down: (mean('down') * 8) / 1000, most: (most('up') * 8) / 1000, signs: mean('signs'), errors: Object.fromEntries(Object.entries(errors).map(([k, list]) => [k, `${quantile(list, 0.5)} / ${quantile(list, 0.95)}`])) };
 }
 
-console.log(`Bytes on the wire per position: direct ${packet(action(34))} → ${packet(action(11))}, flooded ${flooded(34)}, relayed ${relayed(11)}\n`);
+console.log(`Bytes on the wire per position: direct ${packet(action(34))} → ${packet(11)}, flooded ${flooded(34)}, relayed ${relayed(11)}\n`);
 console.log('| Szene | Spieler | | Pakete/s gesendet | empfangen | kbit/s hoch | herunter | Maximum hoch | Signaturen/s | Fehler < 6,5 m | < 45 m | weiter |\n|---|---|---|---|---|---|---|---|---|---|---|---|');
 for (const scene of Object.keys(SCENES)) for (const n of [2, 8, 20, 50]) for (const [name, Version] of [['vorher', Before], ['nachher', After]]) {
   const r = run(Version, n, scene);

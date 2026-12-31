@@ -15,7 +15,7 @@ const CLOSE_M = 12, VISIBLE_M = 45;
 /** Bytes per second for positions, 384 kbit/s. That includes what WebRTC and Trystero add and what others have to pass on for us. */
 const BUDGET = 48_000;
 /** Bytes for one message, and for each hop of a message that has to be signed and passed on by other players */
-const DIRECT = 150, RELAYED = 480;
+const DIRECT = 110, RELAYED = 480;
 
 export interface Receiver {
   /** Where they are, as far as we know, and over how many connections a message goes to them */
@@ -55,8 +55,8 @@ export class Interest {
     for (const [user, { at, hops, old, repeats, lossy }] of receivers) {
       const told = this.told.get(user), n = need(me, at), since = told ? now - told.at : Infinity;
       if (since < n.pause) continue;
-      const urgency = told ? Math.max(repeats ? 0 : since / n.anyway, this.wrong(me, told.p, since, n, old)) : Infinity;
-      if (urgency >= 1 || told?.echo) waiting.push({ user, urgency, cost: hops > 1 ? RELAYED * hops : DIRECT, echo: !!lossy && urgency >= 1 });
+      const wrong = told ? this.wrong(me, told.p, since, n, old) : Infinity, urgency = Math.max(repeats || !told ? 0 : since / n.anyway, wrong);
+      if (urgency >= 1 || told?.echo) waiting.push({ user, urgency, cost: hops > 1 ? RELAYED * hops : DIRECT, echo: !!lossy && wrong >= 1 });
     }
     waiting.sort((a, b) => b.urgency - a.urgency);
     const chosen: string[] = [];

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Interest, type Receiver } from '../src/interest';
 import { ANIM_COUNT, ZONE_COUNT } from '../src/limits';
+import { Lanes } from '../src/lane';
 import { ahead, Motion } from '../src/motion';
 import { readPosition, readProfile, type Position } from '../src/protocol';
 import { asText, decodePosition, encodePosition } from '../src/wire';
@@ -74,6 +75,12 @@ describe('who hears from us how often', () => {
     expect(Math.min(...all)).toBeGreaterThan(3);
   });
   it('players with the version before get more, because they do not calculate ahead', () => { const got = count({ near, old: { ...near, old: true } }, straight); expect(got.old).toBeGreaterThan(50); });
+  it('says it a second time when it can get lost, but only once', () => {
+    const interest = new Interest(), map = new Map([['near', { ...near, lossy: true }]]), sent: number[] = [];
+    interest.due(at(), 1000, map);
+    for (let now = 2000; now < 4000; now += 20) if (interest.due(at({ x: 1 }), now, map).length) sent.push(now);
+    expect(sent).toEqual([2000, 2100]);
+  });
   it('does not repeat what the detour repeats by itself', () => expect(count({ relays: { ...near, repeats: true } }, () => at()).relays).toBe(1));
   it('the picture of those close by is never far wrong', () => {
     const interest = new Interest(), motion = new Motion(), map = new Map([['near', near]]);
@@ -126,5 +133,38 @@ describe('smooth movement from rare messages', () => {
     m.update(49_010, 0.01);
     for (let now = 49_020; now < 49_500; now += 10) m.update(now, 0.01);
     expect(m.x).toBeCloseTo(3.5, 1);
+  });
+});
+
+describe('the channel that does not wait', () => {
+  /** Stands in for RTCPeerConnection */
+  const connection = () => {
+    const channel = { readyState: 'open', bufferedAmount: 0, sent: [] as Uint8Array[], onmessage: null as null | ((event: { data: unknown }) => void), send(b: Uint8Array) { this.sent.push(b); }, close() { this.readyState = 'closed'; } };
+    let made = 0;
+    return { channel, made: () => made, link: { createDataChannel: () => { made++; return channel; } } as unknown as RTCPeerConnection };
+  };
+  const bytes = encodePosition(at(), 0);
+  it('counts on it only when the other side has been heard there', () => {
+    const got: string[] = [], lanes = new Lanes((user, data) => got.push(`${user} ${data.length}`)), { channel, link, made } = connection();
+    expect(lanes.send('ben', bytes)).toBe(false);
+    lanes.open('ben', link); lanes.open('ben', link);
+    expect(made()).toBe(1);
+    expect(lanes.send('ben', bytes)).toBe(false); expect(channel.sent).toHaveLength(1); // both ways until then
+    channel.onmessage!({ data: bytes.buffer });
+    expect([lanes.send('ben', bytes), lanes.has('ben'), got]).toEqual([true, true, ['ben 9']]);
+    lanes.close('ben');
+    expect([lanes.send('ben', bytes), lanes.has('ben'), channel.readyState]).toEqual([false, false, 'closed']);
+  });
+  it('leaves out what would arrive too late, and survives nonsense and closed connections', () => {
+    const got: unknown[] = [], lanes = new Lanes((_, data) => got.push(readPosition(data))), { channel, link } = connection();
+    lanes.open('ben', link);
+    for (const data of ['text', null, new ArrayBuffer(0), new ArrayBuffer(5000)]) channel.onmessage!({ data });
+    expect(got).toEqual([null, null]);
+    channel.bufferedAmount = 5000;
+    expect(lanes.send('ben', bytes)).toBe(true); expect(channel.sent).toHaveLength(0);
+    channel.bufferedAmount = 0; channel.send = () => { throw new Error('closed'); };
+    expect(lanes.send('ben', bytes)).toBe(false);
+    lanes.open('cem', { createDataChannel: () => { throw new Error('closed'); } } as unknown as RTCPeerConnection);
+    expect(lanes.has('cem')).toBe(false);
   });
 });
