@@ -19,5 +19,23 @@ export const licenses = () => ({
       .concat(readFileSync('src/vendor/crypto-manager/LICENSES.txt', 'utf8').trim())
       .join(`\n\n${'='.repeat(78)}\n\n`);
     this.emitFile({ type: 'asset', fileName: 'licenses.txt', source });
+
+    // Models, materials and map data. Every file in public/assets needs a line in the credits.json of its folder.
+    const credits = readdirSync('public/assets').sort().flatMap((zone) => {
+      const lines = JSON.parse(readFileSync(`public/assets/${zone}/credits.json`, 'utf8'));
+      const missing = readdirSync(`public/assets/${zone}`).filter((file) => file !== 'credits.json' && !Object.keys(lines).some((id) => file.startsWith(id)));
+      if (missing.length) this.error(`public/assets/${zone}: no credit for ${missing.join(', ')}`);
+      return Object.values(lines);
+    });
+    this.emitFile({ type: 'asset', fileName: 'credits.txt', source: `GISW Open World
+
+Campus map, libraries and parks: © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+Font Andika: SIL International, OFL 1.1
+Software: see licenses.txt
+
+Models, materials and light
+
+${[...new Set(credits)].sort().join('\n')}
+` });
   },
 });

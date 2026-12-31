@@ -464,7 +464,8 @@ function settings(): void {
     el('div', { class: 'group' }, el('h3', {}, t('privateRoom')), el('p', { class: 'dim' }, t('privateText')), el('div', { class: 'row' },
       ...(roomCode() ? [el('button', { class: 'primary', onclick: link }, t('copyLink')), el('button', { onclick: () => go('') }, t('publicRoom'))]
         : [el('button', { onclick: () => { track('private_room'); setTimeout(() => go(`#${lang === 'de' ? 'raum' : 'room'}=${newRoomCode()}`), 100); } }, t('createRoom'))]))),
-    el('div', { class: 'group' }, el('p', { class: 'dim' }, t('withdrawText')), el('button', { class: 'danger', onclick: async (event: Event) => { (event.target as HTMLButtonElement).disabled = true; await withdraw(); location.reload(); } }, t('withdraw'))));
+    el('div', { class: 'group' }, el('p', { class: 'dim' }, t('withdrawText')), el('button', { class: 'danger', onclick: async (event: Event) => { (event.target as HTMLButtonElement).disabled = true; await withdraw(); location.reload(); } }, t('withdraw'))),
+    el('p', { class: 'consent' }, t('unofficial'), '. ', el('a', { href: 'credits.txt', target: '_blank', rel: 'noopener' }, say('Quellen und Lizenzen', 'Sources and licences'))));
 }
 
 // ---------------------------------------------------------------- Start

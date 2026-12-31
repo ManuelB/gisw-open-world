@@ -112,6 +112,7 @@ a { color: inherit; }
 .ring button.primary { background: var(--sun); }
 #toasts { position: fixed; top: 4.6rem; left: 50%; transform: translateX(-50%); display: grid; gap: .4rem; justify-items: center; z-index: 40; pointer-events: none; width: 90%; }
 .toast { background: var(--chalk); color: var(--ink); border-radius: 12px; padding: .45rem 1rem; box-shadow: 0 6px 24px #0006; }
+body:has(#panel:not([hidden])) #toasts { top: auto; bottom: 1.4rem; }
 #fade { position: fixed; inset: 0; background: var(--slate-deep); opacity: 0; pointer-events: none; transition: opacity .18s; }
 #fade.on { opacity: 1; }
 
@@ -120,7 +121,8 @@ a { color: inherit; }
   .board { border-width: 6px; }
   #menu button span { display: none; }
   #map { width: 110px; height: 110px; bottom: auto; top: 6.6rem; }
-  #help { bottom: .4rem; font-size: .78rem; width: 94%; }
+  #help { bottom: 1.6rem; font-size: .78rem; width: 94%; }
+  .quests .tabs { display: grid; grid-template-columns: 1fr 1fr; }
   #people { top: 14.4rem; }
   #start { place-items: center; }
 }
