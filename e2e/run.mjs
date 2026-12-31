@@ -1,5 +1,5 @@
 // Players meet, talk and play in real browsers, with a local relay. Needs Google Chrome.
-// node e2e/run.mjs [folder for screenshots] [call|quiz|team|sport|quests]
+// node e2e/run.mjs [folder for screenshots] [call|open|quiz|team|sport|quests]
 // The parts run at the same time, each in a private room of its own. CAMERA=file.mjpeg replaces the webcam.
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -86,6 +86,17 @@ const PARTS = {
   check('Whoever is blocked is out at once', await eventually(d, () => ![...document.querySelectorAll('.tile')].some((x) => /Nutzer/.test(x.textContent))) && await a.evaluate(() => document.querySelectorAll('.tile').length === 2));
   await d.close();
 
+  },
+  async open({ a, b, check }) {
+  // On the public campus strangers can come along. There, nobody is seen or heard until both have pressed the button.
+  const moving = () => { const v = document.querySelectorAll('.tile:not(.own) video'); return v.length > 0 && [...v].every((x) => x.videoWidth > 0 && x.currentTime > 0.5); };
+  const press = (p) => p.locator('.person button', { hasText: /Videochat|Video chat/ }).first().click(), quiet = (p) => p.evaluate(() => asked === 0 && document.querySelectorAll('.tile, video').length === 0);
+  await a.waitForTimeout(3500);
+  check('Public campus: standing together starts nothing', await quiet(a) && await quiet(b));
+  await press(a); await a.waitForTimeout(2500);
+  check('One player alone cannot start it', await quiet(b) && !(await a.evaluate(moving)));
+  await press(b);
+  check('When both have pressed, they see each other', (await eventually(a, moving)) && (await eventually(b, moving)));
   },
   async quiz({ a, b, check, seen }) {
   // A round against each other
@@ -184,7 +195,7 @@ async function run(part, code) {
     page.on('websocket', (socket) => { if (socket.url().includes(String(RELAY))) sockets++; });
     page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) errors.push(`${name}: ${m.text()}`); });
     page.on('pageerror', (e) => errors.push(`${name}: ${e.stack}`));
-    await page.goto(`http://localhost:${PORT}/#room=${code}`);
+    await page.goto(`http://localhost:${PORT}/${code ? `#room=${code}` : ''}`);
     await page.waitForSelector('#start-board input');
     return page;
   };
@@ -214,7 +225,7 @@ async function run(part, code) {
   await browser.close();
   console.log(`\n${part}\n${lines.join('\n')}\n${errors.length ? `Console:\n${[...new Set(errors)].slice(0, 20).join('\n')}` : 'No errors in the console'}`);
 }
-await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || p === ONLY).map((p, i) => run(p, 'TESTRAUM2' + 'ABCDE'[i])));
+await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || p === ONLY).map((p, i) => run(p, p === 'open' ? '' : 'TESTRAUM2' + 'ABCDEF'[i])));
 server.kill();
 await relay.close();
 process.exit(failed ? 1 : 0);

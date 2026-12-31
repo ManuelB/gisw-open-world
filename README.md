@@ -24,7 +24,8 @@ The quest book holds 25 quests. The story about a little griffin opens chapter b
 ## How it works
 
 - **No server.** Public [Nostr](https://nostr.com) relays introduce the browsers to each other ([Trystero](https://github.com/dmotz/trystero)), after that they talk directly through WebRTC. From nine players on, messages hop from player to player instead of everyone being connected to everyone.
-- **Campus.** Buildings, paths, fields and trees come from [OpenStreetMap](https://www.openstreetmap.org/#map=18/39.010535/-77.176949). `scripts/osm.mjs` turns an extract into `src/world/osm.json`. The terrain is flat, because the map has no heights.
+- **Campus.** Buildings, paths, fields and trees come from [OpenStreetMap](https://www.openstreetmap.org/#map=18/39.010535/-77.176949). `scripts/osm.mjs` turns an extract into `src/world/osm.json`. The hills come from the elevation data of the U.S. Geological Survey (public domain). Facades, stairs and playgrounds follow photos.
+- **Characters.** Children and the griffin are sculpted by our own scripts in `src/avatar/sculpt`, walking and running use recorded movements by Quaternius. One number holds the whole appearance.
 - **Rooms.** Modelled after photos on the school's website, including the [pictures of the opening in 1975](https://giswashington.org/historical-photos-documents.html). They give an impression and are not true to scale. The photos themselves are not part of the game or this repository.
 - **Motion tracking.** [MediaPipe](https://ai.google.dev/edge/mediapipe) runs in the browser. The picture is not sent anywhere.
 - **Statistics and leaderboards.** [Crypto Manager](https://github.com/ManuelB/crypto-manager). Only on manuelb.github.io, so that copies of this repository send nothing to its owner.
@@ -34,8 +35,7 @@ The quest book holds 25 quests. The story about a little griffin opens chapter b
 - The game only starts after consent to the statistics. They are encrypted for the operator and contain no names, chats, pictures or sound. "Settings" has a button to withdraw consent.
 - The leaderboards are public: nickname or "Player" plus five characters, score and time are stored on public Nostr relays. Nobody should use their real name.
 - The public campus is open to everyone on the internet. For a class, open a private room under "Settings" and share the link.
-- The video chat starts by itself when players stand close to each other, for up to six people, and ends when they walk away. Only the browser asks for the camera, once. Nobody's picture is sent before both browsers have seen each other close by, and everyone who listens has a tile, also without a camera. Alone, the camera is off. Microphone and camera can be turned off, the chat can be left, players can be blocked, and "Do not disturb" stops chats from starting by themselves.
-- `PUBLIC_TALK` in `src/main.ts` decides whether this also happens on the public campus, where strangers can come along.
+- In private rooms the video chat starts by itself when players stand close to each other, for up to six people, and ends when they walk away. On the public campus, where strangers can come along, both have to press “Video chat” first (`PUBLIC_TALK` in `src/main.ts`). Only the browser asks for the camera, once. Nobody's picture is sent before both browsers have seen each other close by, and everyone who listens has a tile, also without a camera. Alone, the camera is off. Microphone and camera can be turned off, the chat can be left, players can be blocked, and "Do not disturb" stops chats from starting by themselves.
 - WebRTC shows the IP address to the other players. The relays and the STUN servers of Google and Cloudflare see it as well.
 - There is no TURN server. Behind a strict firewall, as many schools have, players may not find each other.
 
@@ -49,11 +49,13 @@ npm run dev
 npm test
 npm run test:e2e     # several players in Google Chrome, with a local relay
 npm run build        # static files in dist/
-node film/record.mjs # records the film that explains the game
+
+# the film that explains the game: voices, stand-ins for the webcams, recording, cut
+film/voice.sh <folder>; node film/webcams.mjs <url> <folder>; node film/record.mjs <folder> de; python3 film/cut.py <folder> de
 ```
 
 Every push to `main` is tested and published on GitHub Pages. Relays are listed in `relays.mjs`; the Content Security Policy allows no others.
 
 ## Credits
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Font Andika by SIL, OFL. Models, materials and light come mostly from [Poly Haven](https://polyhaven.com) (CC0), all authors are in `credits.txt` next to the game and in `public/assets/*/credits.json`; `scripts/assets.mjs` fetches and compresses them. The voices in the film are Thorsten (CC0) and Ryan (CC BY-NC-SA 4.0), spoken by [Piper](https://github.com/OHF-Voice/piper1-gpl). The licences of all libraries are in `licenses.txt` next to the game. `tests/fixtures/jumping-jacks.json` contains body landmarks from two videos on Wikimedia Commons (CC BY 3.0), named in the file.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Font Andika by SIL, OFL. Models, materials and light come mostly from [Poly Haven](https://polyhaven.com) (CC0), movements from the [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) by Quaternius (CC0), heights from the [U.S. Geological Survey](https://www.usgs.gov/3d-elevation-program), all authors are in `credits.txt` next to the game and in `public/assets/*/credits.json`; `scripts/assets.mjs` fetches and compresses them. The voices in the film are Thorsten (CC0) and Ryan (CC BY-NC-SA 4.0), spoken by [Piper](https://github.com/OHF-Voice/piper1-gpl). The licences of all libraries are in `licenses.txt` next to the game. `tests/fixtures/jumping-jacks.json` contains body landmarks from two videos on Wikimedia Commons (CC BY 3.0), named in the file.

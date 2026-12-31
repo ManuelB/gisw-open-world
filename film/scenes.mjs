@@ -68,7 +68,7 @@ export async function SCENES({ player, record, DE, only, length }) {
   }
   const [a, b, c, d] = await Promise.all([player('a', say('Luchs', 'Lynx')).then((p) => dress(p, { ...CAST.a, hair: 0, top: 1, topColor: 2, extra: 0 })), player('b', say('Tukan', 'Toucan')).then((p) => dress(p, CAST.b)), player('c', say('Lama', 'Llama')).then((p) => dress(p, CAST.c)), player('d', say('Igel', 'Hedgehog')).then((p) => dress(p, CAST.d))]);
   await Promise.all([b, c, d].map(enter));
-  await put(b, H.x + 1.9, H.z + 0.9, 0.9); await put(c, H.x - 1.2, H.z + 2, 0.9); await put(d, H.x + 3.2, H.z - 0.6, 0.9);
+  await put(b, H.x + 1.5, H.z - 0.3, 0.7); await put(c, H.x + 2.8, H.z - 0.8, 0.6); await put(d, H.x + 4, H.z - 1.5, 0.5);
 
   const pick = async (tab, times) => { await a.click(`.looks-tabs [role=tab]:nth-child(${tab})`); for (let i = 0; i < times; i++) { await wait(330); await a.click('.looks-shape button:last-child'); } await wait(260); };
   if (wants('start')) await shoot(a, 'start', 9, async (seconds) => {
@@ -78,8 +78,6 @@ export async function SCENES({ player, record, DE, only, length }) {
   });
   else await enter(a);
   await a.waitForSelector('#hud:not([hidden])');
-  // Two of them collect points for the leaderboard while the others are filmed.
-  const points = any('games') ? Promise.all([[c, 700], [d, 1100]].map(async ([p, pause]) => { await alone(p, 'grund-math'); await solve(p, Date.now() + 66000, pause); await p.keyboard.press('Escape'); })) : null;
   if (any('welcome', 'bye', 'call', 'games')) await until(a, () => game.others.size === 3);
 
   const group = async () => { await put(a, H.x + 0.4, H.z + 2.3, 0.75); await wide(a, true); };
@@ -88,19 +86,21 @@ export async function SCENES({ player, record, DE, only, length }) {
   await shoot(a, 'welcome', 8, async (seconds) => {
     setTimeout(() => void a.evaluate(() => document.querySelector('#film .title')?.classList.remove('off')), 700);
     setTimeout(() => { for (const p of [a, b, c, d]) void wave(p, 3500); }, seconds * 1000 - 3600);
-    await fly(a, seconds - 0.4, [[62, 46, 66, -40, 4, -30], [18, 24, 34, -46, 3, -26], [-30, 5, 2, -46, 2, -20], [H.x + 6.2, 2.1, H.z + 7, H.x + 0.6, 1.25, H.z + 0.6]]);
+    await fly(a, seconds - 0.4, [[78, 58, 84, -40, 4, -30], [24, 28, 40, -46, 3, -26], [-27, 16, 5, -50, 3, -24], [-37, 4.6, -7.4, H.x, 2, H.z], [H.x + 5.2, 1.75, H.z + 5.6, H.x + 0.5, 1.3, H.z + 0.4]]);
   });
   await shoot(a, 'bye', 8, async (seconds) => {
     await over(a, `<div class="title off"><b>${say('Bis gleich!', 'See you soon!')}</b><span>manuelb.github.io/gisw-open-world</span></div>`);
     setTimeout(() => void a.evaluate(() => document.querySelector('#film .title')?.classList.remove('off')), 900);
     for (const p of [a, b, c, d]) setTimeout(() => void cheer(p, 6000), 300 + Math.random() * 900);
     await a.evaluate(() => { globalThis.joy?.(9); });
-    await fly(a, seconds, [[H.x + 5, 1.7, H.z + 5.6, H.x + 0.6, 1.2, H.z + 0.6], [H.x + 9, 5, H.z + 11, H.x, 2.4, H.z], [H.x + 24, 19, H.z + 30, H.x - 4, 4, H.z - 6]]);
+    await fly(a, seconds, [[H.x + 5.2, 1.75, H.z + 5.6, H.x + 0.5, 1.3, H.z + 0.4], [-38, 4.2, -8.6, H.x, 2, H.z], [-26, 22, 8, -54, 4, -28]]);
   });
   await over(a, ''); await free(a); await wide(a, false);
+  // The others collect points for the leaderboard while the others are filmed.
+  const points = any('games') ? Promise.all([[b, 1700], [c, 1300], [d, 2300]].map(async ([p, pause]) => { await alone(p, 'grund-math'); await solve(p, Date.now() + 66000, pause); await p.keyboard.press('Escape'); })) : null;
 
   if (wants('walk')) {
-    await put(a, -28, -8, -2.1, 0.2); await wait(400);
+    await put(a, -34, -41, -2.75, 0.14); await wait(600);
     const keys = '<div class="keys"><i style="grid-area:u">↑</i><i style="grid-area:l">←</i><i style="grid-area:d">↓</i><i style="grid-area:r">→</i></div>';
     await over(a, keys);
     const press = async (key, n, ms, extra) => { await a.evaluate((n) => document.querySelectorAll('#film .keys i')[n]?.classList.add('on'), n); await a.keyboard.down(key); if (extra) await extra(); await wait(ms); await a.keyboard.up(key); await a.evaluate((n) => document.querySelectorAll('#film .keys i')[n]?.classList.remove('on'), n); };
@@ -116,32 +116,34 @@ export async function SCENES({ player, record, DE, only, length }) {
   if (points) await points;
   if (wants('call')) {
     await Promise.all([b, c, d].map((p) => p.keyboard.press('Escape')));
-    await put(b, -40, -6, -1.2); await put(c, -41.8, -4.6, 2.2); await put(d, -90, -60); await put(a, -28, -1, -1.95, 0.12);
+    await put(b, -37.9, -52.4, 0.5); await put(c, -35.9, -53, -0.2); await put(d, -30, -3); await put(a, -36.6, -42.6, Math.PI, 0.13);
     await until(b, () => document.querySelectorAll('.tile:not(.own) video').length > 0); await wait(2500);
     await shoot(a, 'call', 11.5, async (seconds) => {
       const start = Date.now();
-      await wait(300); await a.keyboard.down('ArrowUp'); await until(a, () => Math.hypot(game.me.x + 39.4, game.me.z + 4.4) < 2.6 || game.others.size === 0, null, 4500).catch(() => {}); await a.keyboard.up('ArrowUp');
+      await wait(300); await a.keyboard.down('ArrowUp'); await until(a, () => game.me.z < -49.6, null, 4500).catch(() => {}); await a.keyboard.up('ArrowUp');
       await until(a, () => document.querySelectorAll('.tile:not(.own) video').length === 2, null, 6000).catch(() => {});
       void wave(b); setTimeout(() => void wave(c), 900);
       await wait(Math.max(0, seconds * 1000 - 2600 - (Date.now() - start)));
-      await a.evaluate(() => { game.me.yaw += Math.PI; game.view.yaw += Math.PI; }); await a.keyboard.down('Shift'); await a.keyboard.down('ArrowUp'); await wait(2300); await a.keyboard.up('ArrowUp'); await a.keyboard.up('Shift');
+      await a.evaluate(() => { game.me.yaw += Math.PI; game.view.yaw += Math.PI; }); await a.keyboard.down('Shift'); await a.keyboard.down('ArrowUp'); await wait(1300); await a.keyboard.up('ArrowUp'); await a.keyboard.up('Shift');
     });
-    await put(b, H.x + 30, H.z + 26); await put(c, H.x + 34, H.z + 30);
   }
 
   if (any('quests', 'outside', 'daily')) {
-    await put(b, -90, -50); await put(c, -96, -56); await put(d, -90, -60);
+    await put(b, -40, -40); await put(c, -30, -3); await put(d, -24, -44); await a.evaluate(() => { game.book.think = () => {}; }); await a.addStyleTag({ content: '#call { opacity: 0 }' });
     await put(a, H.x + 4.6, H.z + 3.9, -2.25, 0.1); await a.evaluate(() => { for (let i = 0; i < 2; i++) void game.quests.record({ t: 'visit', zone: ['grund', 'gym'][i] }); }); await wait(600);
     const tab = (n) => a.click(`#panel .tabs button:nth-child(${n})`), scroll = (y) => a.evaluate((y) => { const list = [document.querySelector('#panel'), ...document.querySelectorAll('#panel *')].find((e) => e.scrollHeight > e.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(e).overflowY)); list?.scrollTo({ top: y, behavior: 'smooth' }); }, y);
     await near(a, true);
-    await shoot(a, 'quests', 10.5, async (seconds) => {
+    await shoot(a, 'quests', 14, async (seconds) => {
       await wait(300); await a.keyboard.down('ArrowUp'); await until(a, ([x, z]) => Math.hypot(game.me.x - x, game.me.z - z) < 2.1, [H.x, H.z], 3000).catch(() => {}); await a.keyboard.up('ArrowUp');
       await a.evaluate(() => { const from = game.view.yaw, t0 = performance.now(), tick = () => { const t = Math.min(1, (performance.now() - t0) / 900); game.view.yaw = from - 0.75 * t * t * (3 - 2 * t); if (t < 1) requestAnimationFrame(tick); }; tick(); }); // so that the griffin is not hidden behind the player
       await wait(1700);
-      await a.keyboard.press('e'); await wait(1900); await scroll(330); await wait(1700); await scroll(900); await wait(1500);
-      await a.keyboard.press('Escape');
-      const feather = await a.evaluate(() => { const f = game.zone.finds.find((f) => f.id === 'campus-1') ?? game.zone.finds[0]; return f && { x: f.x, z: f.z }; });
-      if (feather) { await put(a, feather.x + 1.9, feather.z + 1.9, -2.36, 0.25); await wait(350); await a.keyboard.down('ArrowUp'); await wait(620); await a.keyboard.up('ArrowUp'); }
+      await a.keyboard.press('e'); await wait(500);
+      // While the book is open, all of them go to the friendship circle. It counts after five seconds.
+      await Promise.all([put(a, -36.5, -59.4, Math.PI, 0.2), put(b, -38, -62.2, 0.7), put(c, -35, -62.3, -0.6), put(d, -36.5, -63.3, 0)]);
+      await wait(1300); await scroll(300); await wait(1500); await scroll(800); await wait(1700);
+      await a.keyboard.press('Escape'); for (const p of [b, c, d]) void cheer(p, 3000); await wait(2700);
+      const feather = await a.evaluate(() => { const f = game.zone.finds.find((f) => f.id === 'campus-5') ?? game.zone.finds[0]; return f && { x: f.x, z: f.z }; });
+      if (feather) { await put(a, feather.x + 2.5, feather.z + 1.6, -2.36, 0.22); await wait(500); await a.keyboard.down('ArrowUp'); await wait(620); await a.keyboard.up('ArrowUp'); }
     });
     await put(a, H.x + 4.6, H.z + 3.9, -2.25, 0.1);
     await a.evaluate(() => game.book.open('out')); await wait(400);
@@ -153,7 +155,7 @@ export async function SCENES({ player, record, DE, only, length }) {
 
   if (wants('rooms')) {
     for (const room of ALL) { await a.evaluate((r) => game.travel(r), room); await until(a, (r) => game.zone.id === r, room); await wait(500); }
-    await wide(a, true);
+    await wide(a, true); await wait(3500); // until the confetti for the grand tour is gone
     const views = {
       kiga: [[-6, 2.2, 5.2, 0, 1, -1], [-1.5, 1.9, 4.6, 1.5, 1, -2]], grund: [[-6.5, 1.9, 5, 1, 1.1, -2], [-2.5, 1.8, 4, 3, 1.1, -3]], ober: [[-6, 2.1, 4.5, 0, 1.2, -2], [-2, 1.9, 4, 3, 1.2, -2]],
       gym: [[-9, 3, 11, 0, 1.6, -4], [-3, 2.4, 9, 2, 1.8, -6]], aula: [[12, 5.4, 11, -2, 0, -3], [4, 3.6, 10, -2, 0.6, -6]],

@@ -53,10 +53,11 @@ const sign = (p: Profile, stars: number) => (stars > 1 ? `${rank(stars)[1]} ${la
 const nameOf = (user: string) => (user === net.self ? label(me.profile) : others.has(user) ? label(others.get(user)!.profile) : t('user'));
 
 /** On the public campus anybody can come along. `false`: there, both have to press a button first. Private rooms always start by themselves. */
-const PUBLIC_TALK = true;
+const PUBLIC_TALK = false;
+const talksByItself = () => PUBLIC_TALK || !!roomCode();
 const calls = new Calls({
   net, nameOf, me, others: () => new Map([...others].filter(([user]) => distance(user) < Infinity)),
-  auto: () => !dnd && (PUBLIC_TALK || !!roomCode()) && !document.querySelector('#panel:not([hidden]) .film'),
+  auto: () => !dnd && talksByItself() && !document.querySelector('#panel:not([hidden]) .film'),
 });
 const panel = new GamePanel({ rounds, nameOf, get self() { return net.self; }, move: (exercise, phase) => { me.anim = Math.max(0, ANIMS.indexOf(exercise)); me.phase = phase; },
   finished: (result) => void quests.record({ t: 'game', ...result }), teamGoal: ({ ref, station, players }) => { cheer(); void quests.team(ref, station, players); } });
@@ -535,7 +536,7 @@ function startScreen(): void {
     el('div', {}, el('h1', {}, t('title')), el('p', {}, t('subtitle'))),
     lookPicker(look, (next) => { look = next; }, () => renderer, resize),
     el('label', {}, el('span', {}, t('nameLabel')), name, el('small', {}, t('nameHint'))),
-    el('p', { class: 'consent' }, t('consent')), go, el('div', { class: 'consent' }, el('details', {}, el('summary', {}, t('more')), t('moreText')), t('unofficial')));
+    el('p', { class: 'consent' }, t('consent', t(talksByItself() ? 'talkNear' : 'talkAsk'))), go, el('div', { class: 'consent' }, el('details', {}, el('summary', {}, t('more')), t('moreText')), t('unofficial')));
   if (hasConsent()) name.focus();
 }
 
