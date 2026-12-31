@@ -5,7 +5,7 @@ export type Point = [x: number, z: number];
 export type ZoneId = 'campus' | 'kiga' | 'grund' | 'ober' | 'gym';
 export const ZONES: ZoneId[] = ['campus', 'kiga', 'grund', 'ober', 'gym'];
 export interface Box { x0: number; x1: number; z0: number; z1: number }
-export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string }
+export interface Spot { x: number; z: number; r: number; to?: ZoneId; station?: string; talk?: true }
 /** Something hidden that rewards curiosity. See `Builder.feather`. */
 export interface Find { id: string; x: number; y: number; z: number; mesh: THREE.Object3D }
 export interface Light {

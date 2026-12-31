@@ -1,15 +1,23 @@
 import { ANIM_COUNT, LOOK_COUNT, ZONE_COUNT } from './limits';
 import { stationById } from './games/stations';
+import { KEY, SIGNED } from './identity';
+import type { Shared } from './quests/log';
 
 /** Everything other browsers send is untrusted. Whatever does not pass these checks is dropped. */
 export type Mode = 'versus' | 'coop';
-export interface Profile { name: string; id: string; look: number }
+export interface Profile {
+  name: string; id: string; look: number;
+  /** Public key of the identity, number of finished quests, and the signature that ties both to this connection */
+  key?: string; stars?: number; proof?: string;
+}
 export interface Position { zone: number; x: number; z: number; yaw: number; anim: number; phase: number }
 export type GameMessage =
   | { t: 'open'; id: string; station: string; mode: Mode; players: string[] }
   | { t: 'join' | 'leave' | 'close'; id: string }
   | { t: 'start'; id: string; seed: number; players: string[] }
   | { t: 'score'; id: string; points: number; done: boolean };
+/** `sig` belongs to the statement in quests/log.ts: the sender was there when the receiver did this. */
+export interface WitnessMessage { kind: Shared; ref: string; at: number; sig: string }
 export type CallMessage =
   | { t: 'invite'; id: string; members: string[] }
   | { t: 'join' | 'decline' | 'leave'; id: string }
@@ -30,7 +38,12 @@ export const cleanText = (v: unknown, max: number): string =>
 
 export function readProfile(v: unknown): Profile | null {
   if (!record(v) || !whole(v.look, LOOK_COUNT - 1) || typeof v.id !== 'string' || !/^[0-9a-f]{5}$/.test(v.id)) return null;
-  return { name: cleanText(v.name, 16), id: v.id, look: v.look };
+  const signed = typeof v.key === 'string' && KEY.test(v.key) && typeof v.proof === 'string' && SIGNED.test(v.proof) && whole(v.stars, 99);
+  return { name: cleanText(v.name, 16), id: v.id, look: v.look, ...(signed ? { key: v.key as string, proof: v.proof as string, stars: v.stars as number } : {}) };
+}
+export function readWitness(v: unknown): WitnessMessage | null {
+  if (!record(v) || !key(v.ref) || (v.kind !== 'team' && v.kind !== 'circle' && v.kind !== 'wave')) return null;
+  return Number.isSafeInteger(v.at) && typeof v.sig === 'string' && SIGNED.test(v.sig) ? { kind: v.kind, ref: v.ref, at: v.at as number, sig: v.sig } : null;
 }
 export function readPosition(v: unknown): Position | null {
   if (!Array.isArray(v) || v.length !== 6 || !v.every(Number.isFinite)) return null;

@@ -1,6 +1,7 @@
 import type { Leaderboard, Tracker, View } from './vendor/crypto-manager/sdk.mjs';
 import { load, save } from './dom';
 import { BOARDS } from './games/stations';
+import { forgetIdentity } from './identity';
 import { STATISTICS } from '../relays.mjs';
 
 /**
@@ -11,7 +12,7 @@ const OWNER = { app: 'gisw-open-world', adminKey: 'npub1v9jg42gjfgvdn5gczftl96xe
 const TEST_RELAYS = import.meta.env.VITE_RELAYS as string | undefined;
 export const live = !!TEST_RELAYS || location.hostname === 'manuelb.github.io';
 /** Counts up whenever the question on the start screen names more data than before. */
-const YES = 'yes-1';
+const YES = 'yes-2';
 
 let tracker: Tracker | null = null;
 let board: Leaderboard | null = null;
@@ -61,7 +62,8 @@ export async function withdraw(): Promise<void> {
     removals = JSON.parse(localStorage.getItem(`cm:${OWNER.app}:scores-outbox`) ?? '[]');
   }
   tracker?.consent(false);
-  for (const key of ['consent', 'id', 'name', 'look', 'sound', 'dnd']) save(key, null);
+  for (const key of ['consent', 'id', 'name', 'look', 'sound', 'dnd', 'quests', 'pinned', 'film', 'bus-to', 'bus-from']) save(key, null);
+  await forgetIdentity();
   // The SDK is content with one relay. A removal has to reach every relay that may hold the entry, and there is no next visit.
   if (removals.length) await Promise.all((TEST_RELAYS?.split(',') ?? STATISTICS).map((url) => tell(url, removals)));
 }

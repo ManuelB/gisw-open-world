@@ -14,13 +14,13 @@ const TEXTS = {
   newLook: ['Anderes Aussehen', 'Change look'],
   play: ['Statistik erlauben und spielen', 'Allow statistics and play'],
   consent: [
-    'Das Spiel sendet verschlüsselte Statistiken an den Betreiber: besuchte Räume, gespielte Spiele, Punkte, Spielzeit, Gerätetyp und technische Fehler. Kein Name, kein Chat, kein Bild und kein Ton. Bist du unter 16, frag bitte vorher deine Eltern.',
-    'The game sends encrypted statistics to its operator: rooms visited, games played, points, playing time, type of device and technical errors. No name, no chat, no picture and no sound. If you are under 16, please ask your parents first.',
+    'Mit dem Klick erlaubst du verschlüsselte Statistik für den Betreiber: Räume, Spiele, Punkte, Abenteuer-Quests, Spielzeit, Gerätetyp, Fehler. Kein Name, Chat, Bild oder Ton. Unter 16? Frag deine Eltern.',
+    'By clicking you allow encrypted statistics for the operator: rooms, games, points, adventure quests, playing time, type of device, errors. No name, chat, picture or sound. Under 16? Ask your parents.',
   ],
   more: ['Was andere sehen können', 'What others can see'],
   moreText: [
-    'Es gibt keinen Spielserver, die Browser sprechen direkt miteinander. Deshalb sehen Mitspieler technisch deine IP-Adresse, ebenso die Vermittler (öffentliche Nostr-Relays, STUN-Server von Google und Cloudflare). Der Campus ist öffentlich, auch Fremde können kommen. Kamera und Mikrofon gehen erst an, wenn du einen Anruf startest oder annimmst. Deine besten Ergebnisse erscheinen mit deinem Spitznamen in der öffentlichen Bestenliste. Unter „Einstellungen“ kannst du alles zurückziehen.',
-    'There is no game server, the browsers talk to each other directly. Other players can therefore technically see your IP address, and so can the go-betweens (public Nostr relays, STUN servers of Google and Cloudflare). The campus is public, strangers can come too. Camera and microphone only turn on when you start or accept a call. Your best results appear with your nickname on the public leaderboard. You can withdraw everything under "Settings".',
+    'Es gibt keinen Spielserver, die Browser sprechen direkt miteinander. Deshalb sehen Mitspieler technisch deine IP-Adresse, ebenso die Vermittler (öffentliche Nostr-Relays, STUN-Server von Google und Cloudflare). Der Campus ist öffentlich, auch Fremde können kommen. Kamera und Mikrofon gehen erst an, wenn du einen Anruf startest oder annimmst. Deine besten Ergebnisse erscheinen mit deinem Spitznamen in der öffentlichen Bestenliste. Quests aus dem Alltag, Fotos und dein Standort bleiben auf deinem Gerät. Unter „Einstellungen“ kannst du alles zurückziehen. ',
+    'There is no game server, the browsers talk to each other directly. Other players can therefore technically see your IP address, and so can the go-betweens (public Nostr relays, STUN servers of Google and Cloudflare). The campus is public, strangers can come too. Camera and microphone only turn on when you start or accept a call. Your best results appear with your nickname on the public leaderboard. Everyday quests, photos and your location stay on your device. You can withdraw everything under "Settings". ',
   ],
   unofficial: ['Freies Projekt, keine offizielle Seite der Schule. Karte: © OpenStreetMap-Mitwirkende', 'Independent project, not an official page of the school. Map: © OpenStreetMap contributors'],
   loading: ['Campus wird gebaut …', 'Building the campus …'],
@@ -76,7 +76,7 @@ const TEXTS = {
   sound: ['Ton', 'Sound'], dnd: ['Nicht stören: keine Anrufe', 'Do not disturb: no calls'],
   privateRoom: ['Eigener Raum für deine Klasse', 'Private room for your class'], privateText: ['Nur wer den Link hat, kommt hinein. Alle anderen bleiben auf dem öffentlichen Campus.', 'Only people with the link can enter. Everyone else stays on the public campus.'],
   createRoom: ['Eigenen Raum öffnen', 'Open a private room'], copyLink: ['Link kopieren', 'Copy link'], copied: ['Link kopiert', 'Link copied'], publicRoom: ['Zurück zum öffentlichen Campus', 'Back to the public campus'],
-  withdraw: ['Zustimmung zurückziehen und Daten löschen', 'Withdraw consent and delete data'], withdrawText: ['Löscht Schlüssel und Einstellungen in diesem Browser, nimmt deine Ergebnisse aus der Bestenliste und beendet das Spiel.', 'Deletes the keys and settings in this browser, takes your results off the leaderboard and ends the game.'],
+  withdraw: ['Zustimmung zurückziehen und Daten löschen', 'Withdraw consent and delete data'], withdrawText: ['Löscht Schlüssel, Quests und Einstellungen in diesem Browser, nimmt deine Ergebnisse aus der Bestenliste und beendet das Spiel.', 'Deletes the keys, quests and settings in this browser, takes your results off the leaderboard and ends the game.'],
   noWebgl: ['Dein Browser kann keine 3D-Grafik anzeigen.', 'Your browser cannot show 3D graphics.'],
   signWelcome: ['WILLKOMMEN', 'WELCOME'],
 } satisfies Record<string, [string, string]>;

@@ -126,3 +126,34 @@ a { color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (min-width: 900px) { body:has(#call:not([hidden])) #people { right: 23rem; } }
+
+.rank { display: flex; align-items: center; gap: .8rem; }
+.rank > div { display: grid; }
+.big { font-size: 2rem; line-height: 1.2; }
+.quests { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.quest { background: #0000002e; border-radius: 14px; padding: .8rem 1rem; display: grid; gap: .5rem; align-content: start; }
+.quest.done { background: #3f915045; }
+#panel .quest header { gap: .6rem; }
+.quest header strong { flex: 1; font-size: 1.1rem; }
+.quest .badge { background: #ffffff24; border-radius: 8px; padding: .1rem .5rem; white-space: nowrap; }
+.quest button { padding: .3em .8em; }
+.quest details { font-size: .84rem; color: var(--chalk-dim); }
+.quest summary { cursor: pointer; }
+.progress { display: flex; align-items: center; gap: .6rem; }
+.progress .time { flex: 1; }
+.fields { align-items: end; }
+.fields label { display: grid; gap: .2rem; }
+select, input[type=time] { font: inherit; min-height: 44px; padding: .4em .7em; border-radius: 12px; border: 2px solid #ffffff40; background: var(--slate-deep); color: var(--chalk); color-scheme: dark; }
+.rides { display: flex; align-items: end; gap: .5rem; height: 9rem; }
+.rides div { flex: 0 1 3rem; height: 100%; display: grid; align-content: end; text-align: center; font-variant-numeric: tabular-nums; }
+.rides i { display: block; background: var(--leaf); border-radius: 6px 6px 0 0; }
+.rides .late i { background: var(--brick); }
+#tracker { top: 6.4rem; left: .8rem; max-width: 17rem; background: #14333ad9; padding: .4rem .9rem; border-radius: 12px; font-size: .92rem; text-align: left; font-weight: 400; min-height: 0; }
+#start .consent { font-size: .7rem; line-height: 1.35; color: var(--chalk-dim); }
+#start .consent details { font-size: inherit; margin-top: .2rem; }
+.film { width: 100%; max-height: 62vh; border-radius: 12px; background: #000; display: block; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 60; }
+.confetti i { position: absolute; top: -5vh; width: 11px; height: 17px; border-radius: 2px; animation: fall 3.2s ease-in forwards; }
+@keyframes fall { to { transform: translate(var(--drift), 115vh) rotate(var(--turn)); } }
+#fade { display: grid; place-items: center; font-size: 1.2rem; }
+@media (max-width: 720px) { #tracker { top: auto; bottom: 7.6rem; max-width: 60%; } }

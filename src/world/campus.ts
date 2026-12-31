@@ -15,6 +15,9 @@ const UPPER = 1549002133, ELEMENTARY = 689792012, KINDERGARTEN = 689793497, SCIE
 /** Which edge of which building has the door. The number is the index of its first corner. */
 const DOORS: [ZoneId, number, number][] = [['kiga', KINDERGARTEN, 42], ['grund', ELEMENTARY, 7], ['ober', UPPER, 12], ['gym', GYM, 4]];
 
+/** Several players can stand in it together. A quest needs it. */
+export const CIRCLE = { x: -70, z: -40, r: 3 };
+
 const LEVEL_M = 3.6;
 interface Look { height: number; wall: THREE.Material; tile: number; roof: string }
 
