@@ -98,11 +98,11 @@ export function windows(w: Workshop, b: Builder, outside: THREE.Texture[]): void
 
 /** Concrete gallery like the one around the assembly hall: stairs, balustrade with a round corner, seats down to the lab */
 export function gallery(w: Workshop, b: Builder): void {
-  const { x: X, z: Z, h: G } = DECK, T = 0.16, RAIL = 0.85, top = G + RAIL, west = -ROOM.w / 2, north = -ROOM.d / 2, tint = '#e8e4da', floor = '#9aa0a3';
-  // Deck
-  w.box('matte', X - west, 0.05, Z - north, (X + west) / 2, G - 0.05, (Z + north) / 2, floor, 0.002);
+  const { x: X, z: Z, h: G } = DECK, T = 0.16, RAIL = 0.85, top = G + RAIL, west = -ROOM.w / 2, north = -ROOM.d / 2, tint = '#e8e4da', floor = '#c3c7cc';
   // Front with the round corner, then the piece beyond the seats
   const r = 0.55, path: [number, number][] = [[-7.05, Z], [X - r, Z], ...Array.from({ length: 9 }, (_, i): [number, number] => { const a = ((i + 1) / 10) * (Math.PI / 2); return [X - r + Math.sin(a) * r, Z - r + Math.cos(a) * r]; }), [X, Z - r], [X, ROW.z1]];
+  const deck = [[west, north], [X, north], [X, Z - r], ...path.slice(2, -2).reverse(), [X - r, Z], [west, Z]] as [number, number][];
+  w.put('concrete', prism(deck, deck, 0.05, 0.001), floor, 0, G - 0.025, 0); w.box('concrete', 0.1, G - 0.06, ROW.z1 - ROW.z0, X - 0.05, 0, (ROW.z0 + ROW.z1) / 2, tint, 0.001);
   const wall = (line: [number, number][], from: number, to: number) => w.put('concrete', sheet([from, (from + to) / 2, to].map((y) => line.map(([x, z]) => new THREE.Vector3(x, y, z))), T), tint);
   wall(path, 0, top); wall([[X, ROW.z0], [X, (ROW.z0 + north) / 2], [X, north]], 0, top);
   // South face with the window of the aquarium

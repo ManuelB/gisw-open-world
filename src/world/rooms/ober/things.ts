@@ -165,7 +165,7 @@ function shellChair() {
   const frame = pipe([[-0.15, 0.405, -0.12], [-0.15, 0.415, 0.17], [-0.17, 0.012, 0.2], [-0.19, 0.012, -0.24], [0.19, 0.012, -0.24], [0.17, 0.012, 0.2], [0.15, 0.415, 0.17], [0.15, 0.405, -0.12]], 0.011, 0.06, 7, 4);
   return { seat: sheet(seat, 0.009), back: sheet(rings, 0.009, true), frame };
 }
-export function chair(w: Workshop, x: number, z: number, yaw: number, y = 0, color = '#7f868d'): void {
+export function chair(w: Workshop, x: number, z: number, yaw: number, y = 0, color = '#959b9f'): void {
   shell ??= shellChair();
   w.at(x, y, z, yaw, () => { w.put('satin', shell!.seat, color); w.put('satin', shell!.back, color); w.put('metal', shell!.frame, STEEL); });
 }
@@ -256,12 +256,12 @@ export function goggles(w: Workshop, x: number, y: number, z: number, yaw: numbe
 /** White coat on a hook, seen from +z; hangs down from the origin. */
 export function coat(w: Workshop, seed: number): void {
   const r = seeded(seed), wide = 0.2 + r() * 0.03, long = 0.98 + r() * 0.1, wave = r() * 6, shade = ['#fbfaf6', '#f1f1ec', '#f7f4ea'][seed % 3]!;
-  const front = Array.from({ length: 9 }, (_, i) => { const t = (i / 8) ** 1.3, half = t < 0.13 ? 0.06 + (wide - 0.06) * Math.sqrt(t / 0.13) : wide + (t - 0.13) * 0.09; return Array.from({ length: 19 }, (_c, j) => { const u = (j / 18) * 2 - 1; return V(u * half, -0.02 - t * long - 0.035 * (1 - Math.abs(u)) * (t < 0.1 ? 1 - t * 10 : 0), 0.075 + (1 - u * u) * 0.07 + Math.sin(u * 13 + wave) * 0.016 * (0.25 + t) - 0.02 * (t < 0.1 ? 1 : 0)); }); });
-  w.put('matte', sheet(front, 0.006), shade);
+  const front = Array.from({ length: 9 }, (_, i) => { const t = (i / 8) ** 1.3, half = t < 0.13 ? 0.06 + (wide - 0.06) * Math.sqrt(t / 0.13) : wide + (t - 0.13) * 0.09; return Array.from({ length: 19 }, (_c, j) => { const u = (j / 18) * 2 - 1; return V(u * half, -0.02 - t * long - 0.035 * (1 - Math.abs(u)) * (t < 0.1 ? 1 - t * 10 : 0), 0.075 + (1 - u * u) * 0.07 + Math.sin(u * 13 + wave) * 0.011 * (0.25 + t) - 0.02 * (t < 0.1 ? 1 : 0)); }); });
+  w.put('cloth', sheet(front, 0.006), shade);
   for (const s of [-1, 1]) {
-    w.put('matte', tube([V(s * (wide - 0.06), -0.085, 0.085), V(s * (wide - 0.015), -0.17, 0.1), V(s * (wide + 0.015), -0.32, 0.105), V(s * (wide + 0.03), -0.52, 0.115), V(s * (wide + 0.02), -0.7, 0.12)], (t) => (t < 0.1 ? 0.035 : 0.056 - t * 0.012), 9), shade);
-    w.put('matte', sheet([[V(s * 0.02, -0.03, 0.128), V(s * 0.085, -0.035, 0.115)], [V(s * 0.03, -0.14, 0.156), V(s * 0.1, -0.12, 0.146)], [V(s * 0.006, -0.32, 0.166), V(s * 0.012, -0.31, 0.166)]], 0.006), '#ffffff');
-    w.box('matte', 0.12, 0.12, 0.006, s * 0.12, -0.72, 0.146, '#e9e8e0', 0.003);
+    w.put('cloth', tube([V(s * (wide - 0.06), -0.085, 0.085), V(s * (wide - 0.015), -0.17, 0.1), V(s * (wide + 0.015), -0.32, 0.105), V(s * (wide + 0.03), -0.52, 0.115), V(s * (wide + 0.02), -0.7, 0.12)], (t) => (t < 0.1 ? 0.035 : 0.056 - t * 0.012), 9), shade);
+    w.put('cloth', sheet([[V(s * 0.02, -0.03, 0.128), V(s * 0.085, -0.035, 0.115)], [V(s * 0.03, -0.14, 0.156), V(s * 0.1, -0.12, 0.146)], [V(s * 0.006, -0.32, 0.166), V(s * 0.012, -0.31, 0.166)]], 0.006), '#ffffff');
+    w.box('cloth', 0.12, 0.12, 0.006, s * 0.12, -0.72, 0.146, '#e6e5de', 0.003);
   }
   w.box('matte', 0.004, long - 0.36, 0.004, 0, -long + 0.02, 0.155, '#c9c8bf', 0.001);
   for (let i = 0; i < 4; i++) w.round('satin', [[0, 0], [0.008, 0], [0.008, 0.004], [0, 0.005]], '#d9d8cf', 0.018, -0.38 - i * 0.14, 0.155, 8, [Math.PI / 2, 0, 0]);

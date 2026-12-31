@@ -13,13 +13,15 @@ interface Lot { stuff: Stuff; shadow: boolean; position: number[]; normal: numbe
 const GRAIN: Partial<Record<Stuff, number>> = { oak: 1.4, concrete: 2.7 };
 const HARD = new THREE.BoxGeometry(1, 1, 1);
 const NO_SHADOW = new Set<Stuff>(['glass', 'liquid', 'glow', 'air', 'wall', 'cloth']);
-const up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(), one = new THREE.Vector3(1, 1, 1);
+/** The low sun comes in through the windows in the east and ends here. Whatever stands further in throws no shadow anyway, so it need not be drawn a second time. */
+const SUN_ENDS = 4.4;
+const up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color(), box = new THREE.Box3(), one = new THREE.Vector3(1, 1, 1);
 
 export class Workshop {
   private readonly lots = new Map<string, Lot>();
   private here = new THREE.Matrix4();
   private light = false;
-  /** Darkens parts close to the floor a little, as real light does */
+  /** `grounded`: part of the room itself. Its parts get a little darker close to the floor, as real light does it. Moving things say false. */
   constructor(private readonly grounded = true) {}
 
   /** Everything built inside stands around the given place. */
@@ -32,11 +34,13 @@ export class Workshop {
   /** Small things without a shadow of their own, that halves their price. */
   small(build: () => void): void { const before = this.light; this.light = true; build(); this.light = before; }
   put(stuff: Stuff, geometry: THREE.BufferGeometry, tint: Tint, x = 0, y = 0, z = 0, turn: P3 = [0, 0, 0], size: P3 | number = 1): void {
-    const shadow = !this.light && !NO_SHADOW.has(stuff), key = `${stuff}|${shadow}`;
+    const local = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
+    const matrix = this.here.clone().multiply(local), forNormals = new THREE.Matrix3().getNormalMatrix(matrix);
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const shadow = this.grounded && !this.light && !NO_SHADOW.has(stuff) && box.copy(geometry.boundingBox!).applyMatrix4(matrix).max.x > SUN_ENDS, key = `${stuff}|${shadow}`;
     let lot = this.lots.get(key);
     if (!lot) this.lots.set(key, (lot = { stuff, shadow, position: [], normal: [], uv: [], color: [], index: [] }));
-    const local = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
-    const matrix = this.here.clone().multiply(local), forNormals = new THREE.Matrix3().getNormalMatrix(matrix), first = lot.position.length / 3;
+    const first = lot.position.length / 3;
     const { position, normal, uv } = geometry.attributes, grain = GRAIN[stuff], sx = typeof size === 'number' ? size : size[0], sy = typeof size === 'number' ? size : size[1], sz = typeof size === 'number' ? size : size[2];
     if (typeof tint === 'string') c.set(tint);
     for (let i = 0; i < position!.count; i++) {
@@ -111,7 +115,7 @@ export function materials(oak: THREE.MeshStandardMaterial, concrete: THREE.MeshS
   oak.vertexColors = concrete.vertexColors = true;
   return {
     matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), satin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36 }),
-    metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 1, envMapIntensity: 1.7 }), glass: glass(), liquid: shining(0.35, { roughness: 0.12 }), wall: shining(0.1, { roughness: 0.9 }), cloth: shining(0.12, { roughness: 0.95, side: THREE.DoubleSide }), oak, concrete,
+    metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 1, envMapIntensity: 1.7 }), glass: glass(), liquid: shining(0.35, { roughness: 0.12 }), wall: shining(0.1, { roughness: 0.9 }), cloth: shining(0.16, { roughness: 0.95, side: THREE.DoubleSide }), oak, concrete,
     glow: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), air: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }),
   };
 }

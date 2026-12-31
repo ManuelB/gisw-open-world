@@ -7,7 +7,7 @@ import { Builder, floating, picture, type Zone } from '../kit';
 import { bubbles, fish, flames, helix, plasma, solids, type Tick } from './ober/life';
 import { ball, blob, materials, pipe, plate, sheet, Workshop, type P3 } from './ober/make';
 import { display, europe, periodicTable, posters, posterShape, whiteboard, type Outlines, type Poster } from './ober/pictures';
-import { ceiling, column, DECK, door, gallery, ground, ROOM, stage, STAGE, walls, WINDOW, windows } from './ober/room';
+import { ceiling, column, CUBES, DECK, door, gallery, ground, ROOM, ROW, stage, STAGE, walls, WINDOW, windows } from './ober/room';
 import * as T from './ober/things';
 
 const { w: W, d: D, h: H } = ROOM, NORTH = -D / 2, SOUTH = D / 2, WEST = -W / 2, EAST = W / 2, FLAT = Math.PI / 2;
@@ -48,7 +48,7 @@ export async function build(): Promise<Zone> {
   w.box('satin', 3.32, 1.72, 0.03, 8.15, 1.0, NORTH + 0.02, '#c9cfd2', 0.006); b.panel(3.2, 1.6, 8.15, 1.86, NORTH + 0.04, 0, print(whiteboard(), 0.25)); w.box('satin', 3.0, 0.025, 0.09, 8.15, 0.985, NORTH + 0.07, '#c9cfd2', 0.006);
   ['#1f55a5', '#c8372d', '#2b7a47', '#222b33'].forEach((color, i) => w.pipe('satin', [[7.0 + i * 0.17, 1.02, NORTH + 0.08], [7.12 + i * 0.17, 1.02, NORTH + 0.085]], 0.009, color, 0, 8)); w.box('satin', 0.15, 0.04, 0.05, 9.2, 1.01, NORTH + 0.075, T.BLUE, 0.008);
   poster('pi', 4.2, 0.14, 8.25, 2.98, NORTH, 0); poster('shape', 0.62, 0.75, EAST, 2.1, -6.88, -FLAT);
-  b.panel(2.85, 2.34, WEST + 0.03, 2.55, -3.85, FLAT, print(europe(outlines))); poster('faust', 0.98, 1.28, -9.95, 2.98, NORTH, 0); poster('hamlet', 0.9, 1.29, EAST, 2.2, 4.95, -FLAT);
+  b.panel(2.85, 2.34, WEST + 0.03, 2.55, -3.85, FLAT, print(europe(outlines))); poster('faust', 0.98, 1.28, -9.53, 2.98, NORTH, 0); poster('hamlet', 0.9, 1.29, EAST, 2.2, 4.95, -FLAT);
   poster('exit', 0.62, 0.262, 0, 2.62, SOUTH - 0.01, Math.PI); poster('aid', 0.3, 0.246, 2.55, 2.0, SOUTH - 0.01, Math.PI);
 
   // ---------------------------------------------------------------- Laboratory
@@ -141,6 +141,7 @@ export async function build(): Promise<Zone> {
   });
   b.block(BX, NORTH + 0.17, 2.34, 0.34);
   w.round('satin', [[0, 0], [0.21, 0], [0.21, 0.015], [0.03, 0.03], [0.02, 0.05], [0.02, 0.4], [0.06, 0.42]], T.BLACK, -9.85, G, -2.05, 20); w.put('oak', plate(0.72, 0.035, 0.72, 0.34, 0.008, 8), '#ffffff', -9.85, G + 0.435, -2.05); T.openBook(w, -9.78, G + 0.453, -1.93, 0.9, '#f3c51f', 0.9); post(-9.85, -2.05, 0.36);
+  ([[0.98, '#dd6a24'], [0.82, '#f2bd2c'], [0.64, '#dd6a24'], [0.46, '#f4e6c4'], [0.28, '#c8402f']] as const).forEach(([radius, color], i) => w.round('matte', [[radius, 0], [radius, 0.004 + i * 0.002], [0, 0.004 + i * 0.002]], color, -7.75, G + 0.002, -1.95, 36)); // round rug
   T.lounger(w, -7.2, G, -1.35, -2.5, T.ORANGE); post(-7.2, -1.35, 0.42); T.lounger(w, -8.3, G, -1.25, 3.0, '#c9783f'); post(-8.3, -1.25, 0.42);
   T.cushion(w, -5.85, 0.8, -4.45, T.RED, 0.1); T.cushion(w, -6.15, 0.8, -3.7, T.BLUE, 0.4); T.cushion(w, -5.45, 0.4, -3.05, T.YELLOW, -0.2); T.cushion(w, -5.4, 0.4, -4.5, '#4fae5a', 0.3); T.openBook(w, -5.95, 0.8, -2.7, 1.2, T.YELLOW, 0.85);
   // The big N of the science rooms: orange field with round corners, its stripes run on above the cupboards
@@ -161,7 +162,7 @@ export async function build(): Promise<Zone> {
   for (let i = 0; i < 7; i++) { const x = -7.2 + i * 0.55; w.pipe('metal', [[x, 1.86, SOUTH - 0.03], [x, 1.83, SOUTH - 0.09], [x, 1.87, SOUTH - 0.11]], 0.007, '#6d757b', 0.03, 6); if (i !== 4) w.small(() => w.at(x, 1.84, SOUTH - 0.05, Math.PI, () => T.coat(w, i))); else T.goggles(w, x, 1.76, SOUTH - 0.13, Math.PI, T.RED, 1.2, 0.5); if (i % 2) T.goggles(w, x + 0.1, 2.102, SOUTH - 0.12, Math.PI + 0.2, i % 4 === 1 ? T.BLUE : T.RED, 1.1); }
   w.box('oak', 3.7, 0.04, 0.36, -5.55, 0.4, SOUTH - 0.2, '#ffffff', 0.008); for (const x of [-7.3, -5.55, -3.8]) w.box('satin', 0.04, 0.4, 0.32, x, 0, SOUTH - 0.2, T.BLACK, 0.004); b.block(-5.55, SOUTH - 0.2, 3.7, 0.4);
   T.backpack(w, -7.0, 0.44, SOUTH - 0.2, 2.9, '#24477a'); T.backpack(w, -5.0, 0, SOUTH - 0.52, 3.4, '#a52f2f'); T.backpack(w, -4.35, 0.44, SOUTH - 0.2, 3.1, '#e2a52b');
-  place(b, extinguisher, 1.75, 0, SOUTH - 0.24, Math.PI, 1); w.box('satin', 0.4, 0.5, 0.14, 2.55, 1.32, SOUTH - 0.08, '#f4f4f0', 0.012); w.box('matte', 0.2, 0.06, 0.004, 2.55, 1.54, SOUTH - 0.152, '#178a4c', 0.001); w.box('matte', 0.06, 0.2, 0.004, 2.55, 1.47, SOUTH - 0.153, '#178a4c', 0.001);
+  place(b, extinguisher, 1.75, 0.55, SOUTH - 0.095, Math.PI, 1); w.box('satin', 0.07, 0.34, 0.03, 1.75, 0.68, SOUTH - 0.015, '#6d757b', 0.004); w.box('satin', 0.16, 0.012, 0.17, 1.75, 0.597, SOUTH - 0.1, '#6d757b', 0.003); w.box('satin', 0.4, 0.5, 0.14, 2.55, 1.32, SOUTH - 0.08, '#f4f4f0', 0.012); w.box('matte', 0.2, 0.06, 0.004, 2.55, 1.54, SOUTH - 0.152, '#178a4c', 0.001); w.box('matte', 0.06, 0.2, 0.004, 2.55, 1.47, SOUTH - 0.153, '#178a4c', 0.001);
   T.emergencyShower(w, 3.7, SOUTH); post(3.7, SOUTH - 0.42, 0.2);
   place(b, clock, -3.75, 3.1, NORTH + 0.03, 0, 1.25);
   // Skeleton with goggles, a scarf in the colours of the school and something in its hand
@@ -173,15 +174,15 @@ export async function build(): Promise<Zone> {
   live.push(flames(b, m, [[one[0] - 0.82, desk + 0.132, one[2] + 0.35]]), bubbles(b, [{ at: [tank.x - 0.62, tank.y + 0.1, tank.z - 0.12], high: 0.48, wide: 0.02, size: 0.009, count: 14 }, { at: [FX - 0.26, 1.02, FZ - 0.02], high: 0.13, wide: 0.08, size: 0.012, count: 14 }, { at: [one[0] - 0.82, desk + 0.26, one[2] + 0.35], high: 0.06, wide: 0.04, size: 0.007, count: 8 }]));
 
   // ---------------------------------------------------------------- Feathers
-  b.feather('ober-1', -10.05, G + 0.8 + 0.75, -7.05); // extreme point: one has to climb the upper cube on the gallery
+  b.feather('ober-1', -10.2, G + 0.8 + 0.75, -7.05); // extreme point: one has to climb the upper cube on the gallery
   b.feather('ober-2', 9.9, Y + 0.85, 7.0); // blocked view: at the far end behind the curtain
   const held = V(...hand).applyAxisAngle(V(0, 1, 0), bones.yaw); b.feather('ober-3', bones.x + held.x, held.y + 0.13, bones.z + held.z); // out of place: a skeleton that wants to write
 
   // ---------------------------------------------------------------- Light
-  shade(b);
+  shade(b, posts);
   const spot = new THREE.SpotLight('#ffe2b0', 60, 9, 0.62, 0.6); spot.position.set(7.6, 3.5, 2.6); spot.target.position.set(8.0, 0.8, 5.6);
   const glow = new THREE.PointLight('#5fd8ff', 3, 5); glow.position.set(tank.x, 0.8, DECK.z + 0.5);
-  const day = new THREE.DirectionalLight('#dcecff', 0.7); day.position.set(20, 9, 2); // the bright sky in the windows
+  const day = new THREE.DirectionalLight('#dcecff', 0.7); day.position.set(18, 9, -13); // the bright sky in the windows, it also reaches what the sun does not
   b.group.add(spot, spot.target, glow, day, day.target);
 
   b.bake();
@@ -190,7 +191,7 @@ export async function build(): Promise<Zone> {
   const zone: Zone = {
     id: 'ober', group: b.group, bounds: { x0: b.ox + WEST, x1: b.ox + EAST, z0: NORTH, z1: SOUTH }, height: H, boxes: b.boxes, walls: [], posts,
     spots: [{ x: b.ox, z: SOUTH - 0.7, r: 1.1, to: 'campus' }], spawn: { x: b.ox, z: SOUTH - 1.8, yaw: Math.PI }, finds: b.finds,
-    light: { env: 'school_hall', envIntensity: 0.42, sky: 0.7, sun: 5, sunFrom: [80, 46, 22], exposure: 0.95, background: '#14333a' },
+    light: { env: 'school_hall', envIntensity: 0.42, sky: 0.8, sun: 5, sunFrom: [80, 46, 22], exposure: 0.95, background: '#14333a' },
     ground: (x, z) => ground(x - b.ox, z),
     update: (dt, seconds) => { for (const tick of live) tick(dt, seconds); },
   };
@@ -203,19 +204,33 @@ function quiet({ scene }: Model): void {
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.castShadow = false;
-    if (o.material instanceof THREE.MeshStandardMaterial && o.material.name === 'chemistry_set_glass') Object.assign(o.material, { metalness: 0, metalnessMap: null, roughness: 0.6, opacity: 0.5, depthWrite: false, envMapIntensity: 1.6 }); // the file has no transparency of its own
+    if (o.material instanceof THREE.MeshStandardMaterial && o.material.name === 'chemistry_set_glass') Object.assign(o.material, { metalness: 0, metalnessMap: null, roughness: 0.6, opacity: 0.5, depthWrite: false, envMapIntensity: 1.6, color: new THREE.Color(1.8, 1.8, 1.8) }); // the file has no transparency of its own
     if (o.material instanceof THREE.MeshPhysicalMaterial && o.material.transmission > 0) Object.assign(o.material, { transmission: 0, transparent: true, opacity: 0.16, depthWrite: false });
   });
 }
-/** Soft shadows where furniture meets the floor */
-function shade(b: Builder): void {
-  const k = 40, map = picture(W * k, D * k, (c) => {
-    const box = (grow: number, alpha: number) => { c.fillStyle = `rgba(0,0,0,${alpha})`; for (const o of b.boxes) c.fillRect((o.x0 - b.ox + W / 2 - grow) * k, (o.z0 + D / 2 - grow) * k, (o.x1 - o.x0 + 2 * grow) * k, (o.z1 - o.z0 + 2 * grow) * k); };
-    c.filter = 'blur(9px)'; box(0.03, 0.62); c.filter = 'blur(22px)'; box(0.12, 0.3);
-    c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 26; c.strokeRect(0, 0, W * k, D * k);
+/** Soft shadows where furniture meets the floor, the gallery and the stage. One picture seen from above serves all three heights. */
+function shade(b: Builder, posts: Zone['posts']): void {
+  const k = 40, cubes = [[WEST, CUBES.x, NORTH, CUBES.z1], [DECK.x, DECK.x + 2 * ROW.deep, ROW.z0, ROW.z1]] as const;
+  const map = picture(W * k, D * k, (c) => {
+    c.translate((W / 2) * k, (D / 2) * k); c.scale(k, k);
+    const all = (grow: number, alpha: number) => {
+      c.fillStyle = `rgba(0,0,0,${alpha})`;
+      for (const o of b.boxes) c.fillRect(o.x0 - b.ox - grow, o.z0 - grow, o.x1 - o.x0 + 2 * grow, o.z1 - o.z0 + 2 * grow);
+      for (const [x0, x1, z0, z1] of cubes) c.fillRect(x0 - grow, z0 - grow, x1 - x0 + 2 * grow, z1 - z0 + 2 * grow);
+      for (const p of posts) { c.beginPath(); c.arc(p.x - b.ox, p.z, p.r * 0.9 + grow, 0, 7); c.fill(); }
+    };
+    c.filter = 'blur(9px)'; all(0.03, 0.55); c.filter = 'blur(22px)'; all(0.12, 0.3);
+    c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 0.65; c.strokeRect(-W / 2, -D / 2, W, D);
   });
-  const mesh = b.rug(W, D, 0, 0, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-  mesh.position.y = 0.004; mesh.receiveShadow = false; mesh.renderOrder = 1;
+  const at: number[] = [], uv: number[] = [], index: number[] = [], r = 0.6;
+  for (const [x0, x1, z0, z1, y] of [[WEST, EAST, NORTH, SOUTH, 0], [WEST, DECK.x - r, NORTH, DECK.z, DECK.h], [DECK.x - r, DECK.x, NORTH, DECK.z - r, DECK.h], [STAGE.x, EAST, STAGE.z, SOUTH, STAGE.h]] as const) {
+    const n = at.length / 3;
+    for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x1, z0]] as const) { at.push(x, y + 0.004, z); uv.push(x / W + 0.5, 0.5 - z / D); }
+    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geometry.setIndex(index); geometry.computeVertexNormals();
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  mesh.renderOrder = 1; mesh.userData.live = true; b.group.add(mesh);
 }
 
 /** Places where the mini games start */

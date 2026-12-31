@@ -49,7 +49,7 @@ export const periodicTable = () => picture(1024, 640, (c) => {
   for (const [row, label] of [[6, '57–71'], [7, '89–103']] as const) { const [x, y] = at(3, row); c.fillStyle = KINDS[row + 2]![0]; c.fillRect(x + 1, y + 1, W - 2, H - 2); write(c, label, x + W / 2, y + H / 2, 13); }
   for (let g = 1; g <= 18; g++) { const row = g === 1 || g === 18 ? 1 : g === 2 || g > 12 ? 2 : 4, [x, y] = at(g, row); write(c, String(g), x + W / 2, y - 9, 13, '#6b7780'); }
   for (let p = 1; p <= 7; p++) write(c, String(p), 14, at(1, p)[1] + H / 2, 15, '#6b7780');
-  KINDS.forEach(([color, de, en], i) => { const x = 206 + Math.floor(i / 3) * 0 + (i % 2) * 238, y = 72 + Math.floor(i / 2) * 25; c.fillStyle = color; c.fillRect(x, y, 19, 19); write(c, lang === 'de' ? de : en, x + 27, y + 10, 17, '#23303c', 'left', 400); });
+  KINDS.forEach(([color, de, en], i) => { const x = 206 + Math.floor(i / 3) * 0 + (i % 2) * 238, y = 62 + Math.floor(i / 2) * 24; c.fillStyle = color; c.fillRect(x, y, 19, 19); write(c, lang === 'de' ? de : en, x + 27, y + 10, 17, '#23303c', 'left', 400); });
 });
 
 // ---------------------------------------------------------------- Boards
@@ -84,7 +84,7 @@ export const whiteboard = () => picture(1024, 512, (c) => {
   for (let i = -1; i <= 4; i++) line(c, '#d5dde2', 1.5, [X(-0.6), Y(i)], [X(5.5), Y(i)]);
   line(c, black, 4, [X(-0.7), Y(0)], [X(5.7), Y(0)], [X(5.5), Y(0.14)]); line(c, black, 4, [X(5.7), Y(0)], [X(5.5), Y(-0.14)]);
   line(c, black, 4, [X(0), Y(-1.9)], [X(0), Y(4.7)], [X(-0.14), Y(4.5)]); line(c, black, 4, [X(0), Y(4.7)], [X(0.14), Y(4.5)]);
-  for (let i = 1; i <= 5; i++) { write(c, String(i), X(i) + 12, Y(-0.3), 21, black); if (i < 5) write(c, String(i), X(-0.28), Y(i), 21, black); }
+  for (let i = 1; i <= 5; i++) { write(c, String(i), X(i) + (i === 1 ? -14 : 14), Y(-0.3), 21, black); if (i < 4) write(c, String(i), X(-0.28), Y(i), 21, black); }
   line(c, blue, 6, ...Array.from({ length: 45 }, (_, i): [number, number] => { const v = -0.3 + i * 0.1045; return [X(v), Y(f(v))]; }).filter(([, y]) => y > 36));
   for (const [v, w] of [[1, 0], [3, 0], [2, -1]] as const) circle(c, X(v), Y(w), 8, red);
   write(c, 'S', X(2), Y(-1.42), 26, red); write(c, 'x', X(5.75), Y(-0.36), 26, black); write(c, 'y', X(0.3), Y(4.65), 26, black);
@@ -102,9 +102,9 @@ export const whiteboard = () => picture(1024, 512, (c) => {
 export type Outlines = Record<string, string[]>;
 const STEPS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', SPEAK_GERMAN = ['DEU', 'AUT', 'CHE', 'LIE', 'LUX', 'BEL'];
 const NAMES: [name: string, x: number, y: number, size: number][] = [
-  ['Deutschland|Germany', 424, 375, 25], ['Österreich|Austria', 500, 478, 18], ['Schweiz|Switz.', 365, 492, 15], ['Frankreich|France', 262, 492, 25], ['Spanien|Spain', 120, 668, 25], ['Italien|Italy', 456, 606, 20], ['Polen|Poland', 566, 364, 24],
-  ['Schweden|Sweden', 490, 130, 21], ['Norwegen|Norway', 380, 105, 20], ['Finnland|Finland', 640, 60, 21], ['Ukraine|Ukraine', 780, 420, 26], ['Rumänien|Romania', 680, 526, 20], ['Türkei|Turkey', 884, 680, 26], ['Griechenl.|Greece', 638, 690, 16],
-  ['Irland|Ireland', 97, 292, 17], ['Belarus|Belarus', 708, 318, 18], ['Ungarn|Hungary', 584, 496, 17], ['Tschechien|Czechia', 500, 422, 15], ['Bulgarien|Bulgaria', 690, 590, 16], ['Russland|Russia', 860, 215, 27], ['Portugal|Portugal', 28, 640, 13],
+  ['Deutschland|Germany', 420, 418, 24], ['Österreich|Austria', 494, 517, 17], ['Schweiz|Switz.', 377, 540, 14], ['Frankreich|France', 262, 520, 26], ['Spanien|Spain', 122, 676, 26], ['Italien|Italy', 444, 612, 19], ['Polen|Poland', 584, 386, 25],
+  ['Schweden|Sweden', 484, 166, 20], ['Norwegen|Norway', 408, 196, 17], ['Finnland|Finland', 640, 84, 21], ['Ukraine|Ukraine', 800, 434, 27], ['Rumänien|Romania', 704, 545, 21], ['Türkei|Turkey', 890, 700, 27], ['Griechenl.|Greece', 668, 716, 15],
+  ['Irland|Ireland', 119, 300, 17], ['Belarus|Belarus', 722, 328, 20], ['Ungarn|Hungary', 592, 522, 17], ['Tschechien|Czechia', 516, 453, 15], ['Bulgarien|Bulgaria', 720, 632, 17], ['Russland|Russia', 860, 215, 28], ['Portugal|Portugal', 28, 662, 13],
 ];
 export const europe = (outlines: Outlines) => picture(1024, 840, (c) => {
   c.fillStyle = '#a9d3e6'; c.fillRect(0, 0, 1024, 840);
@@ -123,9 +123,9 @@ export const europe = (outlines: Outlines) => picture(1024, 840, (c) => {
   shapes.forEach(({ code, path }, i) => { c.fillStyle = { DEU: '#f4b52e', AUT: '#ee7b3a', CHE: '#e2503f', LIE: '#b33a5b', LUX: '#b8487f', BEL: '#e9b08a' }[code] ?? colors[(i * 7) % 5]!; c.fill(path); c.strokeStyle = SPEAK_GERMAN.includes(code) ? '#7c4a1c' : '#a08f70'; c.lineWidth = 1.4; c.stroke(path); });
   c.shadowColor = 'rgba(255,255,255,.9)'; c.shadowBlur = 5;
   for (const [name, x, y, size] of NAMES) write(c, name.split('|')[lang === 'de' ? 0 : 1]!, x, y, size, '#3a2f22');
-  write(c, 'GB', 205, 330, 20, '#3a2f22');
+  write(c, 'GB', 236, 352, 20, '#3a2f22');
   c.shadowBlur = 0;
-  for (const [name, x, y] of [['Berlin', 471, 328], ['Wien|Vienna', 533, 459], ['Bern', 356, 484]] as const) { circle(c, x, y, 5, '#c0251d', '#fff'); if (name !== 'Bern') write(c, name.split('|').at(lang === 'de' ? 0 : -1)!, x + 9, y - 9, 15, '#8c1c16', 'left'); }
+  for (const [name, x, y] of [['Berlin', 480, 375], ['Wien|Vienna', 534, 496], ['Bern', 364, 527]] as const) { circle(c, x, y, 5, '#c0251d', '#fff'); if (name !== 'Bern') write(c, name.split('|').at(lang === 'de' ? 0 : -1)!, x + 9, y - 9, 15, '#8c1c16', 'left'); }
   c.restore();
   c.fillStyle = '#17405f'; c.fillRect(0, 0, 1024, 62); fit(c, say('Europa – wo man Deutsch spricht', 'Europe – where people speak German'), 512, 32, 38, 960, '#fff');
   c.strokeStyle = '#fbf6e6'; c.lineWidth = 10; c.strokeRect(5, 5, 1014, 830);
@@ -148,7 +148,7 @@ const PI = '3,141592653589793238462643383279502884197169399375105820974944592307
 export const posters = () => picture(1024, 1024, (c) => {
   const on = (name: Poster, base: string, draw: (w: number, h: number) => void) => { const [x, y, w, h] = POSTERS[name]; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); c.fillStyle = base; c.fillRect(0, 0, w, h); draw(w, h); c.restore(); };
   // Hydrogen, as it hangs next to the board here
-  const caption = (de: string, en: string, w: number, y: number) => { if (lang === 'de') { c.font = font(17); const a = c.measureText('das ').width, b = c.measureText(de).width, x = (w - a - b) / 2; write(c, 'das', x, y, 17, '#2f9a56', 'left'); write(c, de, x + a, y, 17, '#23303c', 'left'); } else fit(c, en, w / 2, y, 17, w - 14, '#23303c'); };
+  const caption = (de: string, en: string, w: number, y: number) => { if (lang === 'de') { c.font = font(15); const a = c.measureText('das ').width, b = c.measureText(de).width, x = (w - a - b) / 2; write(c, 'das', x, y, 15, '#2f9a56', 'left'); write(c, de, x + a, y, 15, '#23303c', 'left'); } else fit(c, en, w / 2, y, 15, w - 14, '#23303c'); };
   const cloud = (x: number, y: number, r: number) => { for (const [k, a] of [[1, 0.13], [0.62, 0.22], [0.34, 0.4]] as const) { c.globalAlpha = a; circle(c, x, y, r * k, '#4a6b80'); } c.globalAlpha = 1; };
   on('h1', '#fffefa', (w) => { write(c, 'H•', w / 2, 52, 60); caption('Wasserstoffatom', 'hydrogen atom', w, 100); cloud(w / 2, 180, 52); circle(c, w / 2, 180, 52, undefined, '#9aa7b0', 1.5); circle(c, w / 2, 180, 7, '#d23b2f'); circle(c, w / 2 + 38, 146, 5, '#2563a8'); });
   on('h2', '#fffefa', (w) => { write(c, 'H–H', w / 2, 52, 60); caption('Wasserstoffmolekül', 'hydrogen molecule', w, 100); for (const s of [-1, 1]) { cloud(w / 2 + s * 30, 180, 50); circle(c, w / 2 + s * 30, 180, 50, undefined, '#9aa7b0', 1.5); circle(c, w / 2 + s * 30, 180, 7, '#d23b2f'); circle(c, w / 2, 180 + s * 12, 5, '#2563a8'); } });
@@ -170,7 +170,7 @@ export const posters = () => picture(1024, 1024, (c) => {
   ghs('ghs2', () => { c.fillRect(47, 26, 12, 34); circle(c, 53, 74, 7, '#16191c'); });
   ghs('ghs3', () => { circle(c, 53, 45, 15, '#16191c'); c.fillRect(44, 54, 18, 12); circle(c, 47, 46, 4, '#fff'); circle(c, 59, 46, 4, '#fff'); line(c, '#16191c', 5, [36, 66], [70, 80]); line(c, '#16191c', 5, [70, 66], [36, 80]); });
   ghs('ghs4', () => { line(c, '#16191c', 7, [28, 40], [50, 50]); line(c, '#16191c', 7, [78, 40], [58, 50]); c.fillRect(24, 66, 26, 6); line(c, '#16191c', 7, [56, 70], [82, 72]); circle(c, 46, 58, 3, '#16191c'); circle(c, 60, 60, 3, '#16191c'); });
-  on('fume', '#f4c51d', (w, h) => fit(c, say('Abzug: Scheibe beim Arbeiten unten lassen', 'Fume cupboard: keep the sash low'), w / 2, h / 2, 26, w - 20, '#1b1b1b'));
+  on('fume', '#f4c51d', (w, h) => fit(c, say('Abzug: Scheibe beim Arbeiten unten lassen', 'Fume hood: keep the sash low'), w / 2, h / 2, 26, w - 20, '#1b1b1b'));
   on('label', '#ffffff', (w, h) => fit(c, say('Chemikalien', 'Chemicals'), w / 2, h / 2, 26, w - 16, '#1b1b1b'));
   on('pi', '#c8402f', (_w, h) => { const digits = lang === 'de' ? PI : PI.replace(',', '.'); c.font = font(23); let x = 40; write(c, 'π =', 22, h / 2, 24, '#ffd451'); x = 48; for (const [i, d] of [...digits].entries()) { const wide = i === 1 ? 8 : 13.2; if (x + wide > 1016) break; write(c, d, x + wide / 2, h / 2 + 1, 23, i % 2 ? '#fff' : '#ffe9c9'); x += wide; } });
   on('stars', '#0d1b3a', (w, h) => { // stage scenery: castle by moonlight
