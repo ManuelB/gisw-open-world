@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { seeded } from '../../games/questions';
-import { inside, type Point } from '../kit';
-import { grow, smooth } from './mold';
+import type { Point } from '../kit';
+import { smooth } from './mold';
 import { closed, DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_ROOF, KIGA_TERRACE, PITCH_FRONT, PLAN, PLATFORMS, ring, SCIENCE_WALL, UPPER_WALL, WALLS, type Way } from './plan';
 import { AREA, type Relief } from './relief';
 
@@ -21,7 +21,7 @@ async function layers(): Promise<{ tops: THREE.DataArrayTexture; bumps: THREE.Da
   return { tops: stack(tops, THREE.SRGBColorSpace), bumps: stack(bumps, THREE.NoColorSpace) };
 }
 
-export const COLORS = { grass: '#8a9148', lawn: '#7f9743', pitch: '#7a9a3e', turf: '#4d8a4a', greentop: '#5c9c70', track: '#a9452f', concrete: '#cbc2b2', pavers: '#aaa49b', strip: '#b0593f', asphalt: '#6f7174', chips: '#c39a6b', mulch: '#6a4a36', sand: '#e9dcbc', forest: '#8d7446', court: '#6c8f7f', rubber: '#86a77f', blue: '#5f87ad', tan: '#a88d76' };
+export const COLORS = { grass: '#8a9148', lawn: '#7f9743', pitch: '#7a9a3e', turf: '#4d8a4a', greentop: '#5c9c70', track: '#a9452f', concrete: '#b8af9f', pavers: '#aaa49b', strip: '#b0593f', asphalt: '#6f7174', chips: '#c39a6b', mulch: '#6a4a36', sand: '#e9dcbc', forest: '#8d7446', court: '#6c8f7f', rubber: '#86a77f', blue: '#5f87ad', tan: '#a88d76' };
 /** Kinds of surface: red = grass, green = pavers, blue = wood chips and mulch, black = fine grain (asphalt, rubber, concrete) */
 const GRASS = '#f00', PAVERS = '#0f0', LOOSE = '#00f', GRAIN = '#000';
 
@@ -64,10 +64,11 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
 
   // Playground of the lower school: wood chips, rubber and lawn as in the aerial picture
   const blob = (points: Point[], c: string, k: string) => area(smooth(points, true, 3), c, k);
-  blob([[-162, -118], [-156, -123], [-150, -119], [-147, -112], [-152, -106], [-160, -108]], COLORS.chips, LOOSE);
-  blob([[-164, -103], [-159, -107], [-155, -103], [-156, -97], [-162, -96]], COLORS.chips, LOOSE);
-  blob([[-150, -96], [-143, -110], [-139.4, -92], [-142, -85], [-150, -84]], COLORS.chips, LOOSE);
-  area([[-151, -108], [-146.5, -114.4], [-141.5, -110.6], [-146, -104.2]], COLORS.blue, GRAIN);
+  blob([[-162, -120], [-160, -123], [-155.6, -125], [-152, -122], [-147, -117.6], [-148.6, -113.6], [-151, -107], [-156.6, -108.4], [-161, -114]], COLORS.chips, LOOSE);
+  blob([[-165, -103], [-162.6, -106.8], [-157, -106.6], [-155, -102.4], [-157.4, -98], [-163, -97.6]], COLORS.chips, LOOSE);
+  area([[-142.4, -107.4], [-138.9, -89.6], [-139.6, -84], [-146.5, -81.4], [-152.4, -83], [-147.6, -89], [-147.3, -97]], COLORS.chips, LOOSE, 0.4);
+  area([[-147.5, -114], [-142.9, -111], [-146, -104.4], [-151, -108]], COLORS.blue, GRAIN);
+  line([[-148, -97.4], [-142.4, -108.6]], 1.8, COLORS.concrete, GRAIN);
   area([[4.3, -91.5], [-8.6, -89.3], [-12.2, -110], [-0.3, -112]], COLORS.chips, LOOSE, 0.6);
 
   // Paths
@@ -99,7 +100,9 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   area([[-113, -122.9], [-136, -118.2], [-137.4, -120.6], [-144.6, -119.4], [-143, -109.2], [-136.8, -110.8], [-134.6, -119], [-113, -123.4], [-111.5, -124.6]], COLORS.concrete, GRAIN);
   // Kindergarten: soft green floor, blue paths, tan rubber mulch
   area(KIGA_TERRACE, COLORS.rubber, GRAIN);
+  area([[-81.2, 4.6], [-74, 3.4], [-70.6, 15], [-69, 26], [-65.4, 32.4], [-77, 35.6], [-81.4, 24], [-83.4, 13]], COLORS.tan, LOOSE); line([[-44, 15], [-42.4, 26], [-43.6, 34], [-49.4, 38], [-55.6, 34.6], [-58.4, 26]], 1.8, COLORS.blue, GRAIN);
   for (const p of PLATFORMS.slice(0, 1)) area(p.ring, COLORS.concrete, GRAIN);
+  area([[-46.2, -9.4], [-60.9, -6.2], [-61.6, -12], [-47, -15]], COLORS.pavers, PAVERS); area([[-41.6, 14.4], [-46.2, -9.2], [-44.8, -9.6], [-40.2, 15]], COLORS.mulch, LOOSE);
   // Large plates have joints
   const joints = (ringOf: Point[], angle: number, step: number, style = 'rgba(60,50,40,0.34)') => {
     color.c.save(); trace(color.c, ringOf); color.c.closePath(); color.c.clip(); color.c.translate(ringOf[0]![0], ringOf[0]![1]); color.c.rotate(angle); color.c.strokeStyle = style; color.c.lineWidth = 0.09;
@@ -110,6 +113,7 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   joints([[-49.5, -29.3], [-23, -34.9], [-9, -37.6], [12, -41.8], [40, -46], [40, -39], [-36, -23.5], [-39.4, -18], [-35.4, 2.4], [-41.6, 13], [-46, -9.6], [-48.6, -23.4]], -0.2, 1.8);
   joints([[-111, -124.4], [-102.4, -84], [-99.4, -83], [-103, -100.5], [-106.5, -117.4], [-105.6, -121.2]], -0.21, 1.9);
 
+  for (const [wall, wide] of [[SCIENCE_WALL, 3.4], [UPPER_WALL.slice(3, 9), 4.4]] as const) line(wall, wide, COLORS.concrete, GRAIN);
   // Beds along the walls hide the edge between lawn and building
   for (const wall of [ELEMENTARY, GYM_WALL]) { trace(color.c, wall); color.c.closePath(); color.c.strokeStyle = 'rgba(106,84,58,0.45)'; color.c.lineWidth = 1.6; color.c.stroke(); }
 
@@ -129,7 +133,7 @@ function paintAll(shades: Shade[]): { paint: THREE.Texture; kinds: THREE.Texture
   return { paint: color.texture, kinds: kind.texture, mood: mood.texture };
 }
 
-export interface Ground { near: THREE.Material; far: THREE.Material; grass: THREE.InstancedMesh; clock: { value: number }; grassAt: (x: number, z: number) => boolean }
+export interface Ground { near: THREE.Material; far: THREE.Material; grass: THREE.InstancedMesh; clock: { value: number }; uniforms: Record<string, THREE.IUniform> }
 
 export async function ground(relief: Relief, shades: Shade[], touch: boolean): Promise<Ground> {
   const { tops, bumps } = await layers(), { paint, kinds, mood } = paintAll(shades), clock = { value: 0 };
@@ -171,18 +175,13 @@ export async function ground(relief: Relief, shades: Shade[], touch: boolean): P
 
   const heights = new THREE.DataTexture(relief.heights, AREA.w / 2 + 1, AREA.d / 2 + 1, THREE.RedFormat, THREE.FloatType);
   heights.needsUpdate = true;
-  return { near, far, grass: blades({ ...uniforms, heights: { value: heights }, clock }, touch), clock, grassAt: painted(kinds) };
-}
-
-/** Is there grass at this place? */
-function painted(kinds: THREE.Texture): Ground['grassAt'] {
-  const c = (kinds.image as HTMLCanvasElement).getContext('2d')!, data = c.getImageData(0, 0, W, H).data;
-  return (x, z) => { const u = Math.floor((x - AREA.x0) * K), v = Math.floor((z - AREA.z0) * K); return u >= 0 && v >= 0 && u < W && v < H && data[(v * W + u) * 4]! > 200; };
+  const all = { ...uniforms, heights: { value: heights }, clock };
+  return { near, far, grass: blades(all, touch), clock, uniforms: all };
 }
 
 /** Tufts that always stand around the camera. The graphics card moves, lifts and hides them, the processor has nothing to do. */
 function blades(uniforms: Record<string, THREE.IUniform>, touch: boolean): THREE.InstancedMesh {
-  const r = seeded(11), p: number[] = [], bend: number[] = [], RADIUS = touch ? 15 : 21, count = touch ? 7000 : 19000;
+  const r = seeded(11), p: number[] = [], bend: number[] = [], RADIUS = touch ? 15 : 21, count = touch ? 6000 : 14000;
   // Three blades in every tuft, each with three triangles
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * 6.283 + r(), x = Math.cos(a) * 0.045, z = Math.sin(a) * 0.045, w = 0.011, t: [number, number] = [-Math.sin(a) * w, Math.cos(a) * w], lean = 0.05 + r() * 0.07, h = 0.75 + r() * 0.5;
@@ -217,6 +216,3 @@ function blades(uniforms: Record<string, THREE.IUniform>, touch: boolean): THREE
   mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
   return mesh;
 }
-
-/** Free lawn, for trees and small things */
-export const lawn = (x: number, z: number, areas: Point[][]) => !areas.some((a) => inside(x, z, a)) && !inside(x, z, grow(UPPER_WALL, 3));

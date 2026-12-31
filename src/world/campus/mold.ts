@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Point } from '../kit';
+import { inside, type Point } from '../kit';
 
 export type V3 = [x: number, y: number, z: number];
 type Color = string | THREE.Color;
@@ -242,4 +242,9 @@ export function nearest(x: number, z: number, path: Point[], closed = false): { 
     length += l;
   }
   return best;
+}
+/** Fast test for one area: most places are already outside of the box around it */
+export function area(ring: Point[], more = 0): (x: number, z: number) => boolean {
+  const p = more ? grow(ring, more) : ring, xs = p.map((q) => q[0]), zs = p.map((q) => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  return (x, z) => x > x0 && x < x1 && z > z0 && z < z1 && inside(x, z, p);
 }

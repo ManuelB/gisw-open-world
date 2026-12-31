@@ -229,7 +229,7 @@ const tennisTable = ({ m, L, R, solid }: Site, x: number, z: number, yaw: number
 /** Drive with yellow kerbs, parking lines, crossing, buses, signs */
 function road(s: Site): void {
   const { m, L, R, signs } = s, lot = ring(PLAN.find((w) => w.id === 689792010)!);
-  const kerb = (path: Point[], closed: boolean, color: string = TONE.kerb) => { const p = fine(path, 1.4, closed); m.sweep(L.plain, color, p, [[-0.09, -0.12], [-0.09, 0.11], [-0.06, 0.13], [0.07, 0.13], [0.09, -0.12]], { closed, lift: (x, z) => R.land(x, z) }); };
+  const kerb = (path: Point[], closed: boolean, color: string = TONE.kerb) => { const p = fine(path, 1.4, closed); m.sweep(L.decal, color, p, [[-0.09, -0.12], [-0.09, 0.11], [-0.06, 0.13], [0.07, 0.13], [0.09, -0.12]], { closed, lift: (x, z) => R.land(x, z) }); };
   kerb(lot.slice(), true);
   kerb(smooth([[5, -15], [5.4, -21], [16, -25], [17, -22], [12, -15.6]], true), true);
   for (const p of [[[-121, 18.6], [-119, 14], [-112.4, 12.8], [-111.4, 17.4]], [[-108.6, 16.6], [-107.6, 12.6], [-103, 13.4], [-102.4, 17]], [[-111.8, 63], [-104.4, 61.6], [-101.8, 72.6]], [[-98, 66], [-92.6, 65.2], [-90.4, 72], [-93.6, 76]]] as Point[][]) kerb(smooth(p, true), true);

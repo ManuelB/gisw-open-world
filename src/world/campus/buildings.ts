@@ -171,8 +171,8 @@ export function kindergarten(m: Mold, L: Looks, R: Relief, signs: Signs): void {
   rim(m, L, KIGA_ROOF, soffit, top, 0.7); m.cap(L.concrete, TONE.soffit, KIGA_ROOF, soffit + 0.16, true);
   m.cap(L.concrete, TONE.roof, grow(KIGA_ROOF, -0.8), top - 0.4);
   // Four pyramids of glass on the roof
-  for (const [x, z] of [[-57, -0.5], [-49.4, -2.1], [-54.8, 10.2], [-47.2, 8.6]] as const) m.put(x, top - 0.4, z, 0.21, () => {
-    m.box(L.concrete, TONE.white, 3.4, 0.4, 3.4, 0, 0, 0, 'b');
+  for (const [x, z] of [[-57.6, 1.4], [-53.7, 0.6], [-56.8, 5.3], [-52.9, 4.5]] as const) m.put(x, top - 0.4, z, 0.21, () => {
+    m.box(L.concrete, TONE.white, 3.3, 0.4, 3.3, 0, 0, 0, 'b');
     for (let k = 0; k < 4; k++) m.put(0, 0.4, 0, (k * Math.PI) / 2, () => { m.quad(L.solar, '#5c7681', [-1.5, 0, 1.5], [1.5, 0, 1.5], [0, 1.5, 0], [0, 1.5, 0]); m.beam(L.plain, '#e8e8e4', [-1.5, 0, 1.5], [0, 1.52, 0], 0.09); });
   });
 }

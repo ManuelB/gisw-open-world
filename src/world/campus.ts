@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { t } from '../i18n';
 import { around, elementary, gym, hall, kindergarten, science } from './campus/buildings';
 import { Signs } from './campus/facade';
+import { feathers, oddities } from './campus/finds';
 import { plantBeds, plantTrees, type Low } from './campus/garden';
 import { ground, type Shade } from './campus/ground';
+import { animals, fallingLeaves, flags, geese, swings } from './campus/life';
 import { looks } from './campus/looks';
 import { mainBuilding, railings } from './campus/main-building';
 import { Mold } from './campus/mold';
 import { DOORS, ELEMENTARY, GYM_WALL, HALL, KIGA_WALL, NEIGHBOUR, PLANT, SCIENCE_WALL, TOWER_CORE, TOWER_FROM, TOWER_R, TOWERS, towerPoint, UPPER_WALL } from './campus/plan';
+import { playgrounds } from './campus/play';
 import { Relief } from './campus/relief';
 import { lanes, site, type Site, type Solid, sports } from './campus/site';
 import { sky } from './campus/sky';
@@ -26,9 +29,12 @@ export async function build(): Promise<Zone> {
   const [heights, L, distant] = await Promise.all([fetch(asset('relief.bin')).then((r) => r.arrayBuffer()), looks(), new THREE.TextureLoader().loadAsync(asset('far-trees.webp'))]);
   distant.colorSpace = THREE.SRGBColorSpace;
   const R = new Relief(heights), b = new Builder(), signs = new Signs(), clock = { value: 0 };
+  const me = { x: -43, z: -17 }, eye = new THREE.Vector3(-43, 0, -17), look = new THREE.Vector3(-0.9, 0, -0.45), last = { x: 0, z: 0 };
+  /** Below a balcony the camera needs the ground, not the balcony. It asks for a place close to where it was in the picture before. */
+  const height = (x: number, z: number) => { last.x = x; last.z = z; const y = R.floor(x, z); return y > eye.y && Math.hypot(x - eye.x, z - eye.z) < 1.5 ? R.land(x, z) : y; };
   const zone: Zone = {
     id: 'campus', group: b.group, bounds: { x0: -185, x1: 112, z0: -178, z1: 92 }, boxes: b.boxes, finds: b.finds, walls: [], posts: [], spots: [],
-    spawn: { x: -43, z: -17, yaw: -2.05 }, ground: (x, z) => R.floor(x, z),
+    spawn: { x: -43, z: -17, yaw: -2.05 }, ground: (x, z) => height(x, z),
     light: { env: 'autumn_park', envIntensity: 0.5, sky: 0.75, sun: 3.4, sunFrom: SUN, background: '#bcd3e4', fog: { color: '#c3d5e2', near: 120, far: 620 } },
   };
   const solid: Solid = {
@@ -56,6 +62,8 @@ export async function build(): Promise<Zone> {
   elementary(m, L, R, signs); kindergarten(m, L, R, signs); around(m, L, R); m.pour(b.group);
   await pause();
   site(s); sports(s); lanes(s); m.pour(b.group);
+  playgrounds(s); oddities(s); m.pour(b.group);
+  feathers(b, (x, z) => R.floor(x, z));
 
   const wood = forest(trees, distant, touch), leaf = leafMaterial();
   b.group.add(wood.group);
@@ -69,8 +77,14 @@ export async function build(): Promise<Zone> {
     zone.spots.push({ x: x + nx * 1.6, z: z + nz * 1.6, r: 2.4, to });
   }
 
-  const eye = new THREE.Vector3(-43, 0, -17);
-  G.grass.onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); };
-  zone.update = (_dt, seconds) => { clock.value = wind.value = G.clock.value = seconds; wood.update(eye.x, eye.z); };
+  const calm = swings(L, R), alive = animals(L, R, trees.filter((s) => s.x > -165 && s.x < 20 && s.z > -125 && s.z < 40 && s.kind !== 'conifer').map((s) => ({ x: s.x, z: s.z, r: SPECIES[s.kind].stem * s.size })));
+  b.group.add(flags(L, R, clock), fallingLeaves(G.uniforms, touch), geese(clock), calm.group, alive.group);
+
+  G.grass.onBeforeRender = (_r, _s, camera) => { eye.setFromMatrixPosition(camera.matrixWorld); const e = camera.matrixWorld.elements, l = Math.hypot(e[8]!, e[10]!) || 1; look.set(-e[8]! / l, 0, -e[10]! / l); };
+  zone.update = (dt, seconds) => {
+    me.x = last.x; me.z = last.z; // main.ts asks for the ground below the player just before this
+    clock.value = wind.value = G.clock.value = seconds; wood.update(eye.x, eye.z, look.x, look.z);
+    calm.update(dt, seconds, me); alive.update(dt, seconds, me);
+  };
   return zone;
 }

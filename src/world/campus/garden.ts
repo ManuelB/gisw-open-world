@@ -1,6 +1,6 @@
 import { seeded } from '../../games/questions';
 import { inside, type Point } from '../kit';
-import { grow, nearest } from './mold';
+import { area, nearest } from './mold';
 import { closed, DOORS, ELEMENTARY, GYM_WALL, HALL, HILL, KIGA_TERRACE, KIGA_WALL, NEIGHBOUR, PLAN, PLANT, PLATFORMS, RAISED, ring, SCIENCE, TREES, UPPER_ROOF } from './plan';
 import type { Relief } from './relief';
 import { SPECIES, type Kind, type Tree } from './trees';
@@ -25,27 +25,26 @@ export function plantTrees(R: Relief): Tree[] {
   const add = (x: number, z: number, kind: Kind, size: number) => trees.push({ x, z, y: R.land(x, z) - 0.08, kind, size: size * (0.92 + r() * 0.16), yaw: r() * 6.283, tint: pick(SPECIES[kind].tints) });
   for (const [x, z] of TREES) add(x, z, 'locust', 0.86);
   for (const { x, z, kind, size } of KNOWN) add(x, z, kind, size);
-  const woods = PLAN.filter((w) => w.kind === 'wood').map((w) => ({ ring: ring(w), kind: 0 }));
-  woods.push({ ring: [[14, -34], [38, -40], [62, -44], [112, -40], [112, 12], [84, 6], [60, 20], [44, 34], [30, 88], [6, 88], [4, 22], [16, 6]], kind: 1 }, { ring: [[-30, 62], [-4, 40], [4, 88], [-30, 90]], kind: 1 });
-  const open = [...PLAN.filter((w) => closed(w) && !['wood', 'school', 'scrub'].includes(w.kind)).map((w) => grow(ring(w), 1.6)), ...[UPPER_ROOF, SCIENCE, GYM_WALL, HALL, ELEMENTARY, KIGA_TERRACE, KIGA_WALL, PLANT, NEIGHBOUR].map((p) => grow(p, 2.2)), ...[...PLATFORMS, ...RAISED].map((p) => grow(p.ring, 1.5)), [[-38, -36], [-23, -40], [12, -42], [40, -47], [42, -36], [18, -14], [12, 6], [-36, 16], [-48, 8]] as Point[]];
-  const lines = PLAN.filter((w) => w.kind === 'road' || w.kind === 'path').map((w) => ({ p: w.points, d: w.kind === 'road' ? 5.4 : 2.4 }));
+  const woods = [...PLAN.filter((w) => w.kind === 'wood').map(ring), [[14, -34], [38, -40], [62, -44], [112, -40], [112, 12], [84, 6], [60, 20], [44, 34], [30, 88], [6, 88], [4, 22], [16, 6]] as Point[], [[-30, 62], [-4, 40], [4, 88], [-30, 90]] as Point[]].map((p) => area(p));
+  const open = [...PLAN.filter((w) => closed(w) && !['wood', 'school', 'scrub'].includes(w.kind)).map((w) => area(ring(w), 1.6)), ...[UPPER_ROOF, SCIENCE, GYM_WALL, HALL, ELEMENTARY, KIGA_TERRACE, KIGA_WALL, PLANT, NEIGHBOUR].map((p) => area(p, 2.2)), ...[...PLATFORMS, ...RAISED].map((p) => area(p.ring, 1.5)), area([[-38, -36], [-23, -40], [12, -42], [40, -47], [42, -36], [18, -14], [12, 6], [-36, 16], [-48, 8]])];
+  const lines = PLAN.filter((w) => w.kind === 'road' || w.kind === 'path').map((w) => { const d = w.kind === 'road' ? 5.4 : 2.4, xs = w.points.map((p) => p[0]), zs = w.points.map((p) => p[1]), b = [Math.min(...xs) - d, Math.max(...xs) + d, Math.min(...zs) - d, Math.max(...zs) + d] as const; return (x: number, z: number) => x > b[0] && x < b[1] && z > b[2] && z < b[3] && nearest(x, z, w.points).d < d; });
   const cells = new Map<string, Point[]>(), key = (x: number, z: number) => `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
   for (const t of trees) cells.set(key(t.x, t.z), [...(cells.get(key(t.x, t.z)) ?? []), [t.x, t.z]]);
   const free = (x: number, z: number, gap: number) => { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [u, v] of cells.get(`${i + a},${j + b}`) ?? []) if (Math.hypot(u - x, v - z) < gap) return false; return true; };
   const kinds: Kind[] = ['oak', 'linden', 'linden', 'maple', 'oak', 'birch', 'linden', 'conifer', 'maple'];
   const put = (x: number, z: number, kind: Kind, size: number) => { cells.set(key(x, z), [...(cells.get(key(x, z)) ?? []), [x, z]]); add(x, z, kind, size); };
   for (let i = 0; i < 9000; i++) {
-    const x = -208 + r() * 340, z = -192 + r() * 310, wood = woods.some((w) => inside(x, z, w.ring));
+    const x = -208 + r() * 340, z = -192 + r() * 310, wood = woods.some((w) => w(x, z));
     const rim = x < -168 || x > 104 || z < -176 || z > 80;
     if (!wood && !(rim && r() < 0.5)) continue;
     const gap = wood ? 5.2 : 6;
-    if (!free(x, z, gap) || open.some((o) => inside(x, z, o)) || Math.hypot(x - HILL.x, z - HILL.z) < 7 || lines.some((l) => nearest(x, z, l.p).d < l.d) || (Math.abs(x + 20) < 4.4 && Math.abs(z + 77) < 4.4)) continue;
+    if (!free(x, z, gap) || open.some((o) => o(x, z)) || Math.hypot(x - HILL.x, z - HILL.z) < 7 || lines.some((l) => l(x, z)) || (Math.abs(x + 20) < 4.4 && Math.abs(z + 77) < 4.4)) continue;
     const kind = pick(kinds); put(x, z, kind, kind === 'oak' ? 0.8 + r() * 0.45 : 0.85 + r() * 0.55);
   }
   // Far away: thinner and thinner up to the horizon
   for (let i = 0; i < 5200; i++) {
     const a = r() * 6.283, d = 130 + 430 * Math.sqrt(r()), x = -45 + Math.cos(a) * d, z = -50 + Math.sin(a) * d;
-    if ((x > -208 && x < 132 && z > -192 && z < 118) || lines.some((l) => nearest(x, z, l.p).d < l.d + 1) || !free(x, z, 6.5)) continue;
+    if ((x > -208 && x < 132 && z > -192 && z < 118) || lines.some((l) => l(x, z)) || !free(x, z, 6.5)) continue;
     const kind = pick(kinds); put(x, z, kind, kind === 'oak' ? 0.9 + r() * 0.4 : 1 + r() * 0.5);
   }
   return trees;
@@ -58,7 +57,7 @@ export const SECRET = { x: -20, z: -77 };
 export function plantBeds(R: Relief): Beds {
   const r = seeded(23), beds: Beds = { hedge: [], bush: [], reed: [], flowers: [], fences: [] }, pick = <T>(list: readonly T[]): T => list[Math.floor(r() * list.length)]!;
   const greens = ['#5f7a3a', '#6b8440', '#557036'], golds = ['#d9b45a', '#cfa64c', '#e3c878', '#c79a4a'], reds = ['#b5432c', '#a63a2c', '#c9602f', '#8f3a30'];
-  const blocked = (x: number, z: number) => PLATFORMS.some((p) => inside(x, z, grow(p.ring, 0.3))) || DOORS.some((d) => Math.hypot(d.x - x, d.z - z) < 3.6);
+  const built = PLATFORMS.map((p) => area(p.ring, 0.3)), blocked = (x: number, z: number) => built.some((p) => p(x, z)) || DOORS.some((d) => Math.hypot(d.x - x, d.z - z) < 3.6);
   const hedge = (path: Point[], h = 1, solid = true, tints = greens) => {
     for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i]!, [bx, bz] = path[i + 1]!, l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l)); for (let k = 0; k < n; k++) { const s = (k + 0.5) / n, x = ax + (bx - ax) * s, z = az + (bz - az) * s; beds.hedge.push({ x, z, y: R.land(x, z) - 0.05, yaw: Math.atan2(-(bz - az), bx - ax), size: [l / n, h * (0.94 + r() * 0.12), 1], tint: pick(tints) }); } }
     if (solid) beds.fences.push(path);

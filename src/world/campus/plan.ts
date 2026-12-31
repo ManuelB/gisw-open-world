@@ -73,6 +73,16 @@ const westEdge: Point[] = [towerPoint(1, 0, 0.9), [-116.3, -39.9], [-118.2, -47.
 export const BALCONY: Point[] = westEdge;
 const balconyRing: Point[] = outward([...westEdge, ...shift(westEdge, 2.1).reverse()]);
 
+/** Climbing tower on the playground: stairs, a house, a rising bridge, a higher house and a slide in one line to the north */
+export const CLIMB = { x: -143.1, base: -4.3, low: 1.4, high: 2.6, z: { stairs: -86.4, one: -88.6, bridge: -91, two: -94.2, slide: -96.6, end: -101.4 } };
+const { z: cz, base: cy, low: cl, high: ch } = CLIMB, block = (w: number, a: number, b: number): Point[] => outward([[CLIMB.x - w, a], [CLIMB.x + w, a], [CLIMB.x + w, b], [CLIMB.x - w, b]]);
+export const slideY = (z: number) => { const s = Math.min(1, Math.max(0, (cz.slide - z) / (cz.slide - cz.end))); return cy + 0.32 + (ch - 0.32) * (s < 0.12 ? 1 - s * 0.6 : s > 0.8 ? 0 : (1 - (s - 0.12) / 0.68) ** 1.25 * 0.928); };
+const CLIMB_FLOORS: Platform[] = [
+  { ring: block(0.65, cz.stairs, cz.one), y: (_x, z) => cy + cl - Math.min(6, Math.max(0, Math.floor(((z - cz.one) / (cz.stairs - cz.one)) * 7))) * 0.2 },
+  { ring: block(1.2, cz.one, cz.bridge), y: () => cy + cl }, { ring: block(0.6, cz.bridge, cz.two), y: (_x, z) => cy + cl + (ch - cl) * ((cz.bridge - z) / (cz.bridge - cz.two)) },
+  { ring: block(1.2, cz.two, cz.slide), y: () => cy + ch }, { ring: block(0.5, cz.slide, cz.end), y: (_x, z) => slideY(z) },
+];
+
 export const HILL = { x: -19.5, z: -142 };
 const inTower = Array.from({ length: 13 }, (_, i) => towerPoint(1, (i / 12) * Math.PI, TOWER_R));
 export const PLATFORMS: Platform[] = [
@@ -85,6 +95,7 @@ export const PLATFORMS: Platform[] = [
 export const RAISED: Platform[] = [
   { ring: balconyRing, y: () => LEVEL1 },
   { ring: outward([towerPoint(1, 0, 0), ...inTower]), y: (x, z) => towerY(towerAngle(1, x, z)[0]) },
+  ...CLIMB_FLOORS,
 ];
 
 /** Retaining walls: the ground is lower on their right side */

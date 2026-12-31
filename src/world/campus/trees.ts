@@ -8,11 +8,11 @@ export interface Tree { x: number; y: number; z: number; kind: Kind; size: numbe
 interface Species { tile: number; h: number; clear: number; r: number; stem: number; branches: number; cards: number; card: number; rise: number; shape: (t: number) => number; tints: string[]; bark: string; droop?: number }
 const dome = (t: number) => Math.sqrt(Math.max(0, 1 - (t * 1.16 - 0.3) ** 2 * 1.32)), cone = (t: number) => 1 - t * 0.93, egg = (t: number) => Math.sin(Math.PI * Math.min(1, t * 0.78 + 0.2)) ** 0.8;
 export const SPECIES: Record<Kind, Species> = {
-  ginkgo: { tile: 0, h: 8.6, clear: 0.2, r: 2.3, stem: 0.14, branches: 17, cards: 330, card: 1, rise: 0.95, shape: (t) => egg(t) * (1 - t * 0.25), tints: ['#ffc21c', '#ffcb2e', '#f7b413', '#ffd645'], bark: '#b9ab98' },
-  maple: { tile: 1, h: 9.5, clear: 0.2, r: 3.4, stem: 0.17, branches: 15, cards: 360, card: 1.25, rise: 0.7, shape: egg, tints: ['#c8321f', '#d9482a', '#a82a22', '#e2652b', '#b83a1f'], bark: '#8f857a' },
-  oak: { tile: 3, h: 16, clear: 0.24, r: 7.2, stem: 0.42, branches: 19, cards: 620, card: 2.1, rise: 0.5, shape: dome, tints: ['#b5652a', '#9d4a24', '#c98a35', '#a87a30', '#8f7a35'], bark: '#7d7064' },
+  ginkgo: { tile: 0, h: 8.6, clear: 0.25, r: 2.3, stem: 0.14, branches: 17, cards: 330, card: 1, rise: 0.95, shape: (t) => egg(t) * (1 - t * 0.25), tints: ['#ffd21a', '#ffd92e', '#ffc814', '#ffe04a'], bark: '#b9ab98' },
+  maple: { tile: 1, h: 9.5, clear: 0.27, r: 3.4, stem: 0.17, branches: 15, cards: 360, card: 1.25, rise: 0.7, shape: egg, tints: ['#c8321f', '#d9482a', '#a82a22', '#e2652b', '#b83a1f'], bark: '#8f857a' },
+  oak: { tile: 3, h: 16, clear: 0.3, r: 7.2, stem: 0.42, branches: 19, cards: 620, card: 2.1, rise: 0.5, shape: dome, tints: ['#b5652a', '#9d4a24', '#c98a35', '#a87a30', '#8f7a35'], bark: '#7d7064' },
   locust: { tile: 2, h: 9.2, clear: 0.3, r: 4.2, stem: 0.15, branches: 13, cards: 340, card: 1.35, rise: 0.75, shape: (t) => 0.45 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 0.85 + 0.1)), tints: ['#d9c03a', '#c9bf45', '#e3bd2f', '#b9b547'], bark: '#6f655b' },
-  linden: { tile: 3, h: 13, clear: 0.2, r: 4.3, stem: 0.24, branches: 18, cards: 470, card: 1.65, rise: 0.7, shape: egg, tints: ['#8f9a3f', '#a8a042', '#c7a53a', '#7f8f3c', '#d0923a'], bark: '#80756a' },
+  linden: { tile: 3, h: 13, clear: 0.27, r: 4.3, stem: 0.24, branches: 18, cards: 470, card: 1.65, rise: 0.7, shape: egg, tints: ['#8f9a3f', '#a8a042', '#c7a53a', '#7f8f3c', '#d0923a'], bark: '#80756a' },
   conifer: { tile: 4, h: 12.5, clear: 0.05, r: 2.9, stem: 0.2, branches: 30, cards: 520, card: 1.55, rise: -0.05, shape: cone, tints: ['#4c6b45', '#56754a', '#45633f', '#5f7a4b'], bark: '#6d5a4c', droop: 0.35 },
   magnolia: { tile: 5, h: 7.4, clear: 0.05, r: 2.7, stem: 0.16, branches: 15, cards: 380, card: 1.05, rise: 0.55, shape: (t) => egg(t) * 0.95 + 0.05, tints: ['#4d6b3a', '#587542', '#446136'], bark: '#877c70' },
   birch: { tile: 2, h: 11, clear: 0.34, r: 2.5, stem: 0.11, branches: 13, cards: 170, card: 1, rise: 1, shape: egg, tints: ['#d8a93a', '#c98f35', '#e0bb4c'], bark: '#cbbfae' },
@@ -36,7 +36,7 @@ export function leafAtlas(): THREE.DataTexture {
     () => {}, (c, s) => { c.ellipse(0, 0, s * 0.27, s * 0.58, 0, 0, 7); },
   ];
   const at = (i: number, draw: () => void) => { c.save(); c.beginPath(); c.rect((i % COLS) * S, Math.floor(i / COLS) * S, S, S); c.clip(); c.translate(((i % COLS) + 0.5) * S, (Math.floor(i / COLS) + 0.5) * S); draw(); c.restore(); };
-  const count = [230, 210, 420, 230, 0, 210], size = [36, 42, 29, 42, 0, 50];
+  const count = [250, 250, 440, 330, 0, 210], size = [34, 37, 28, 33, 0, 50];
   for (const i of [0, 1, 2, 3, 5]) at(i, () => {
     c.strokeStyle = grey(0.42); c.lineCap = 'round';
     for (let k = 0; k < 9; k++) { const a = r() * 6.283, l = 130 + r() * 90; c.lineWidth = 2.5 + r() * 3; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(Math.cos(a) * l * 0.5 + r() * 40 - 20, Math.sin(a) * l * 0.5 + r() * 40 - 20, Math.cos(a) * l, Math.sin(a) * l); c.stroke(); }
@@ -122,7 +122,7 @@ export function grow(kind: Kind, seed = 1): THREE.BufferGeometry {
   const card = (x: number, y: number, z: number) => {
     out.set(x, (y - middle.y) * (s.r / crown) * 1.5 + s.r * 0.12, z);
     const deep = Math.min(1, out.length() / s.r), low = (y - y0) / crown;
-    list.push({ at: [x, y, z], out: out.clone().normalize(), size: s.card * (0.75 + r() * 0.5) * (kind === 'conifer' ? 1.15 - low * 0.75 : 1), light: (0.26 + 0.72 * deep ** 1.4) * (0.6 + 0.46 * Math.min(1, Math.max(0, low))) * (0.82 + r() * 0.3) });
+    list.push({ at: [x, y, z], out: out.clone().normalize(), size: s.card * (0.75 + r() * 0.5) * (kind === 'conifer' ? 1.15 - low * 0.75 : 1), light: (0.26 + 0.72 * deep ** 1.4) * (0.7 + 0.46 * Math.min(1, Math.max(0, low))) * (0.88 + r() * 0.3) });
   };
   const per = Math.floor((s.cards * 0.62) / s.branches);
   for (let i = 0; i < s.branches; i++) {
@@ -148,8 +148,8 @@ export function plant(kind: 'bush' | 'hedge' | 'reed' | 'flowers', seed = 1): TH
   const r = seeded(seed * 31 + kind.length), m = new Mold(), list: Card[] = [];
   if (kind === 'hedge') {
     const g = new THREE.BoxGeometry(1.02, 0.86, 0.72).translate(0, 0.43, 0), uv = g.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...tile(BARK, uv.getX(i), uv.getY(i)));
-    m.add(none, '#23301c', g);
-    for (let i = 0; i < 46; i++) { const side = i % 5, x = r() - 0.5, y = 0.1 + r() * 0.8, z = (r() - 0.5) * 0.8; const at: V3 = side < 2 ? [x, y, 0.38] : side < 4 ? [x, y, -0.38] : [x, 0.92, z]; list.push({ at, out: new THREE.Vector3(0, side === 4 ? 1 : 0.45, side < 2 ? 1 : side < 4 ? -1 : 0).normalize(), size: 0.4 + r() * 0.16, light: (0.5 + y * 0.5) * (0.85 + r() * 0.3) }); }
+    m.add(none, '#39492c', g);
+    for (let i = 0; i < 60; i++) { const side = i % 6, x = r() - 0.5, y = 0.1 + r() * 0.8, z = (r() - 0.5) * 0.8; const at: V3 = side < 2 ? [x, y, 0.38] : side < 4 ? [x, y, -0.38] : [x, 0.92, z]; list.push({ at, out: new THREE.Vector3(0, side === 4 ? 1 : 0.45, side < 2 ? 1 : side < 4 ? -1 : 0).normalize(), size: 0.4 + r() * 0.16, light: (0.62 + y * 0.5) * (0.85 + r() * 0.3) }); }
     cards(m, 5, list, r);
   } else if (kind === 'reed') {
     for (let i = 0; i < 6; i++) list.push({ at: [(r() - 0.5) * 0.16, -0.04, (r() - 0.5) * 0.16], out: new THREE.Vector3(r() - 0.5, 1.6, r() - 0.5).normalize(), size: 0.95 + r() * 0.35, light: 0.8 + r() * 0.3, up: true });
@@ -180,6 +180,9 @@ export function leafMaterial(far = 0): THREE.MeshStandardMaterial {
           #ifdef FAR
             vFade = smoothstep(FAR - 7., FAR, distance(root.xz, cameraPosition.xz));
           #endif
+          // Leaves and trunks right in front of the camera become transparent, so that nobody loses sight of the player
+          vec3 there = (instanceMatrix * vec4(transformed, 1.)).xyz; float cover = distance(there, cameraPosition), off = length(cross(normalize(vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), there - cameraPosition));
+          vFade = max(vFade, max(1. - smoothstep(1.6, 4.2, cover), (1. - smoothstep(5.5, 7., cover)) * (1. - smoothstep(.9, 2.2, off))) * .94);
         #endif`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade; varying float vLeaf;')
       .replace('#include <map_fragment>', `if (vFade > .01 && vFade > fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))) discard;
@@ -213,7 +216,7 @@ export function photograph(): string {
   return renderer.domElement.toDataURL('image/png');
 }
 
-export interface Forest { group: THREE.Group; update(x: number, z: number): void }
+export interface Forest { group: THREE.Group; update(x: number, z: number, dx: number, dz: number): void }
 /** Real trees near the camera, pictures of them further away. Both are dissolved into each other. */
 export function forest(trees: Tree[], picture: THREE.Texture, touch: boolean): Forest {
   const group = new THREE.Group(), FAR = touch ? 34 : 56, material = leafMaterial(FAR), color = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), scale = new THREE.Vector3();
@@ -246,14 +249,16 @@ export function forest(trees: Tree[], picture: THREE.Texture, touch: boolean): F
   const pictures = new THREE.Mesh(geometry, flat);
   pictures.frustumCulled = false; pictures.matrixAutoUpdate = false; pictures.receiveShadow = false;
   group.add(pictures);
-  let lx = Infinity, lz = Infinity;
-  const update = (x: number, z: number) => {
-    if (Math.hypot(x - lx, z - lz) < 3) return;
-    lx = x; lz = z;
+  let lx = Infinity, lz = Infinity, la = 0, lb = 0;
+  /** x, z: camera, dx, dz: where it looks. Trees behind it are left out, except close ones whose shadow may be visible. */
+  const update = (x: number, z: number, dx: number, dz: number) => {
+    if (Math.hypot(x - lx, z - lz) < 2 && dx * la + dz * lb > 0.99) return;
+    lx = x; lz = z; la = dx; lb = dz;
     for (const { mine, mesh, max } of lots) {
       let n = 0;
       for (const t of mine) {
-        if (n >= max || (t.x - x) ** 2 + (t.z - z) ** 2 > (FAR + 3.5) ** 2) continue;
+        const u = t.x - x, v = t.z - z, d = u * u + v * v;
+        if (n >= max || d > (FAR + 2.5) ** 2 || (d > 600 && u * dx + v * dz < Math.sqrt(d) * 0.4)) continue;
         mesh.setMatrixAt(n, m.compose(at.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.yaw), scale.setScalar(t.size))); mesh.setColorAt(n++, color.set(t.tint));
       }
       mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true;
