@@ -46,7 +46,8 @@ async function score() {
   await a.click('#menu button:nth-child(2)'); await a.click('.modes button:nth-child(3)'); await a.waitForTimeout(3500);
   const at = () => a.evaluate(() => { const p = document.querySelector('#prompt'); return !p.hidden && /Mathe/.test(p.textContent); });
   const step = async (key, ms) => { await a.keyboard.down(key); await a.waitForTimeout(ms); await a.keyboard.up(key); await a.waitForTimeout(80); };
-  for (let i = 0; i < 30 && !(await at()); i++) await step(i < 22 ? 'KeyA' : 'KeyW', 120);
+  await a.mouse.move(700, 400); await a.mouse.down(); await a.mouse.move(438, 400, { steps: 8 }); await a.mouse.up(); // look west
+  for (let i = 0; i < 24 && !(await at()); i++) await step('KeyW', 130);
   const there = await at();
   check('Walking to the maths game', there);
   if (!there) return;
