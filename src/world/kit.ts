@@ -210,9 +210,18 @@ export function inside(x: number, z: number, ring: Point[]): boolean {
   return hit;
 }
 
+/** Smallest and largest x and z of every wall, so that a step only looks at walls close by. Walls do not move once they stand. */
+const EXTENTS = new WeakMap<Zone, Float64Array>();
+function extents(zone: Zone): Float64Array {
+  let e = EXTENTS.get(zone);
+  if (e?.length === zone.walls.length * 4) return e;
+  EXTENTS.set(zone, e = new Float64Array(zone.walls.length * 4));
+  zone.walls.forEach((ring, i) => { const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]); e!.set([Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)], i * 4); });
+  return e;
+}
 /** Pushes a circle out of everything solid in a zone. */
 export function collide(zone: Zone, x: number, z: number, r: number): Point {
-  const b = zone.bounds;
+  const b = zone.bounds, e = extents(zone);
   for (let pass = 0; pass < 2; pass++) {
     for (const box of zone.boxes) {
       const nx = Math.min(Math.max(x, box.x0), box.x1), nz = Math.min(Math.max(z, box.z0), box.z1);
@@ -226,7 +235,9 @@ export function collide(zone: Zone, x: number, z: number, r: number): Point {
       const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz) || 1e-6;
       if (d < r + p.r) { x = p.x + (dx / d) * (r + p.r); z = p.z + (dz / d) * (r + p.r); }
     }
-    for (const ring of zone.walls) {
+    for (let w = 0; w < zone.walls.length; w++) {
+      if (x + r < e[w * 4]! || x - r > e[w * 4 + 1]! || z + r < e[w * 4 + 2]! || z - r > e[w * 4 + 3]!) continue;
+      const ring = zone.walls[w]!;
       for (let i = 0; i < ring.length; i++) {
         const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
         const ex = bx - ax, ez = bz - az, s = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1)));
