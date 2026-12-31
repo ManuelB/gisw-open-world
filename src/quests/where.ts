@@ -1,8 +1,7 @@
 import places from './places.json';
 
-export type PlaceKind = 'school' | 'library' | 'park';
-const SCHOOL: [string, number, number, number][] = [['GISW', 39.0103, -77.1772, 190]];
-const LISTS = { school: SCHOOL, ...(places as unknown as Record<'library' | 'park', [string, number, number, number][]>) };
+export type PlaceKind = 'library' | 'park';
+const LISTS = places as unknown as Record<PlaceKind, [string, number, number, number][]>;
 export function metres(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const k = Math.PI / 180, x = (bLon - aLon) * k * Math.cos(((aLat + bLat) / 2) * k), y = (bLat - aLat) * k;
   return Math.hypot(x, y) * 6_371_000;

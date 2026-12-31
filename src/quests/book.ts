@@ -172,7 +172,7 @@ export class QuestBook {
     } }, `🚌 ${say('Der Bus ist da!', 'The bus is here!')}`);
     const report = busReport(this.ctx.quests.entries), summary = say(`${report.rides.length} Fahrten, ${report.punctual} davon pünktlich, im Schnitt ${number(report.mean)} Minuten ${report.mean < 0 ? 'zu früh' : 'später'}.`, `${report.rides.length} rides, ${report.punctual} of them on time, ${number(report.mean)} minutes ${report.mean < 0 ? 'early' : 'late'} on average.`);
     this.page(q,
-      el('p', { class: 'dim' }, say('Bleib hinter dem Bordstein. Tippe, sobald der Bus hält, und steck das Gerät dann weg. Haltestelle und Uhrzeit bleiben auf deinem Gerät.', 'Stay behind the kerb. Tap as soon as the bus stops, then put the device away. Your stop and times stay on your device.')),
+      el('p', { class: 'dim' }, say('Bleib hinter dem Bordstein. Tippe, sobald der Bus bei dir zu Hause hält. Morgens nehmen deine Eltern das Gerät danach wieder mit, in der Schule brauchst du es nicht. Haltestelle und Uhrzeit bleiben auf deinem Gerät.', 'Stay behind the kerb. Tap as soon as the bus stops near your home. In the morning your parents take the device back with them, you do not need it at school. Your stop and times stay on your device.')),
       el('div', { class: 'row fields' }, el('label', {}, say('Fahrt', 'Ride'), way), el('label', {}, say('Geplant um', 'Planned for'), due), arrived), note,
       ...(report.rides.length ? [el('h3', {}, say('Dein Ergebnis', 'Your result')), el('p', {}, summary),
         el('div', { class: 'rides' }, ...report.rides.slice(-14).map((d) => el('div', { class: d <= 5 && d >= -2 ? 'ok' : 'late' }, el('span', {}, `${d > 0 ? '+' : ''}${d}`), Object.assign(el('i', {}), { style: `height:${Math.min(100, 8 + Math.abs(d) * 5)}%` })))),

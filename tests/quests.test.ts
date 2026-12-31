@@ -125,10 +125,10 @@ describe('catalogue', () => {
 });
 
 describe('places and photos', () => {
-  it('finds the school, libraries and parks', () => {
+  it('finds libraries and parks, but not the school: nobody should bring a device there for a quest', () => {
     expect(metres(39, -77, 40, -77)).toBeCloseTo(111195, -2);
-    expect(nearest('school', 39.0105, -77.1769, 20).away).toBe(0);
-    expect(nearest('school', 38.89, -77.03, 20).away).toBeGreaterThan(10_000);
+    for (const kind of ['library', 'park'] as const) expect(nearest(kind, 39.0105, -77.1769, 20).away).toBeGreaterThan(100);
+    expect(QUESTS.some((q) => q.id === 'school')).toBe(false);
     expect(nearest('library', 39.01929, -77.2079, 15)).toEqual({ name: 'Potomac Library', away: 0 });
     // A bad signal does not turn into a visit.
     expect(nearest('library', 39.0105, -77.1769, 5000).away).toBeGreaterThan(1000);

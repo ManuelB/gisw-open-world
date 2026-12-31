@@ -15,7 +15,7 @@ Every game can be played alone, against each other or together towards a team go
 
 ## Quests
 
-The quest book holds 26 quests. The story about the griffin opens chapter by chapter with points from the mini games and feathers hidden in every place; some quests need two or three players. Others happen in real life: brushing teeth for a week, reading ten times ten minutes, five activities on Seesaw, timing the school bus, picking up litter, visiting a library. [What research says about this](docs/FORSCHUNG.md) (German).
+The quest book holds 25 quests. The story about the griffin opens chapter by chapter with points from the mini games and feathers hidden in every place; some quests need two or three players. Others happen in real life: brushing teeth for a week, reading ten times ten minutes, five activities on Seesaw, timing the school bus, picking up litter, visiting a library. None of them needs a device at school. [What research says about this](docs/FORSCHUNG.md) (German).
 
 - **Bound to the player.** Every browser creates a key that cannot be read out. All entries are signed with it and chained, so quests copied from somebody else are worth nothing. Tasks for several players need the signed confirmation of the others. This also means that quests cannot be moved to another device.
 - **Private.** Everyday quests, photos, places and bus times never leave the device. Of a litter photo only a fingerprint of 64 bits is kept.
