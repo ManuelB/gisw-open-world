@@ -121,6 +121,7 @@ a { color: inherit; }
   #menu button span { display: none; }
   #map { width: 110px; height: 110px; bottom: auto; top: 6.6rem; }
   #help { bottom: .4rem; font-size: .78rem; width: 94%; }
+  #people { top: 14.4rem; }
   #start { place-items: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
