@@ -21,6 +21,15 @@ The quest book holds 25 quests. The story about the griffin opens chapter by cha
 - **Private.** Everyday quests, photos, places and bus times never leave the device. Of a litter photo only a fingerprint of 64 bits is kept.
 - **No prizes.** The game runs without a server, so a skilled person can cheat for themselves. Points and quests must never decide about marks or prizes.
 
+## Feedback
+
+“🎙️ Feedback” records up to 90 seconds of speech, takes a text, or both. It goes encrypted to the operator, who reads it in the [Crypto Manager](https://github.com/ManuelB/crypto-manager) and can copy it as Markdown for a coding agent, including the command that takes a picture of the place (`e2e/shots.mjs`).
+
+- **What goes along:** room, position and camera, frames per second, version (commit), browser with major version, system, size of the window, touch or not, language, time. No name, and nothing about others.
+- **Speech to text only on the device.** Chrome 139 and newer can do it after loading a language pack of about 200 MB, which the player starts. Other recognition sends the voice to a company, so it is never used. Everywhere else the recording is sent without a text.
+- **The microphone is only open while recording.** A video chat goes on, but its sound is off in both directions meanwhile.
+- **Without a network** feedback waits in the browser for up to a week. Withdrawing the consent deletes it.
+
 ## How it works
 
 - **No server.** Public [Nostr](https://nostr.com) relays introduce the browsers to each other ([Trystero](https://github.com/dmotz/trystero)), after that they talk directly through WebRTC. From nine players on, messages hop from player to player instead of everyone being connected to everyone.
@@ -32,7 +41,7 @@ The quest book holds 25 quests. The story about the griffin opens chapter by cha
 
 ## Privacy and safety
 
-- The game only starts after consent to the statistics. They are encrypted for the operator and contain no names, chats, pictures or sound. "Settings" has a button to withdraw consent.
+- The game only starts after consent to the statistics. They are encrypted for the operator and contain no names, chats, pictures or sound. Only feedback carries what a player says or writes, and only after a press on “Send”. The operator’s copy is deleted after 100 days, and the relays are asked to delete theirs as well. "Settings" has a button to withdraw consent.
 - The leaderboards are public: nickname or "Player" plus five characters, score and time are stored on public Nostr relays. Nobody should use their real name.
 - The public campus is open to everyone on the internet. For a class, open a private room under "Settings" and share the link.
 - In private rooms the video chat starts by itself when players stand close to each other, for up to six people, and ends when they walk away. On the public campus, where strangers can come along, both have to press “Video chat” first (`PUBLIC_TALK` in `src/main.ts`). Only the browser asks for the camera, once. Nobody's picture is sent before both browsers have seen each other close by, and everyone who listens has a tile, also without a camera. Alone, the camera is off. Microphone and camera can be turned off, the chat can be left, players can be blocked, and "Do not disturb" stops chats from starting by themselves.
