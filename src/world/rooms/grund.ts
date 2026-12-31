@@ -215,6 +215,8 @@ export async function build(): Promise<Zone> {
   const zone: Zone = {
     id: 'grund', group: b.group, bounds: { x0: b.ox - X, x1: b.ox + X, z0: -Z, z1: Z }, height: H, boxes: b.boxes, walls: [], posts: [], finds: b.finds,
     spots: [{ x: b.ox, z: Z - 0.7, r: 1.1, to: 'campus' }], spawn: { x: b.ox, z: Z - 2.0, yaw: Math.PI },
+    // From outside, the camera does not look through the roof of the bus.
+    top: (x, z) => (Math.abs(x - b.ox - BUS_AT.x) < make.BUS.long / 2 + 0.1 && Math.abs(z - BUS_AT.z) < make.BUS.wide / 2 + 0.1 ? make.BUS.high + 0.3 : 0),
     light: { env: 'school_hall', envIntensity: 0.75, sky: 1.5, sun: 9, sunFrom: SUN, exposure: 0.95, background: '#9ccdf0' },
     ground(x, z) { x -= b.ox; return x > STEPS_X[0] - 0.02 ? (STEPS.findLast((s) => z >= s.z0)?.h ?? 0) : 0; },
     update(dt, seconds) {
