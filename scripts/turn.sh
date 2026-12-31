@@ -1,12 +1,10 @@
 #!/bin/bash
 # Stores the login of the TURN server as the secret TURN of this repository and publishes the game again. It never shows the password.
-# In the dashboard of Metered under Credentials, copy one of these, then run this script:
-#   the snippet with "username" and "credential" (reveal the password first)      scripts/turn.sh
-#   the address https://<app>.metered.live/api/v1/turn/credentials?apiKey=…       scripts/turn.sh
-#   only the API key, the name of the app is in the address of the dashboard      scripts/turn.sh <app>
+# In the dashboard of Metered: Credentials, "Get credential", copy either the "ICE Servers Array" or the "API Key", then run this script.
+# For the API key it needs the name of the app, see Developers, "Metered domain": scripts/turn.sh <app>, or once: git config turn.app <app>
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app=${1:-}; app=${app#https://}; app=${app%%.metered.live*}
+app=${1:-$(git config --get turn.app || true)}; app=${app#https://}; app=${app%%.metered.live*}
 text=$(wl-paste --no-newline 2>/dev/null || xclip -selection clipboard -o 2>/dev/null || xsel -b 2>/dev/null || true)
 fail() { echo "$1" >&2; exit 1; }
 
@@ -24,7 +22,7 @@ fi
 
 user=$(grep -oP 'username"?\s*[:=]\s*"?\K[A-Za-z0-9_-]+' -i <<<"$text" | head -1 || true)
 password=$(grep -oP '(credential|password)"?\s*[:=]\s*"?\K[^"\s,<>:]+' -i <<<"$text" | head -1 || true)
-[[ ${#user} -ge 8 && ${#password} -ge 8 ]] || fail "No login found: the clipboard has ${#text} characters, but no \"username\" and \"credential\". Reveal the password in the dashboard first, then press \"Copy snippet\"."
+[[ ${#user} -ge 8 && ${#password} -ge 8 ]] || fail "No login found: the clipboard has ${#text} characters, but no \"username\" and \"credential\". In the dashboard, open the credential and copy the \"ICE Servers Array\" or the \"API Key\"."
 printf '%s:%s' "$user" "$password" | gh secret set TURN
 echo "Stored for user ${user:0:4}…"
 gh workflow run pages.yml
