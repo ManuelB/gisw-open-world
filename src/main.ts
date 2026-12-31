@@ -12,6 +12,7 @@ import { firstLook, lookPicker } from './look-picker';
 import { STATIONS } from './games/stations';
 import { Videos } from './learn/videos';
 import { Mascot } from './mascot';
+import { Motion } from './motion';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
 import { Net, newRoomCode, roomCode } from './net';
@@ -30,7 +31,7 @@ declare const __VERSION__: string; // see vite.config.ts
 document.documentElement.lang = lang;
 const WALK = 3.6, RUN = 8, MEET_M = 4, WAVE_M = 14, RADIUS = 0.35;
 
-interface Other { avatar: Avatar; profile: Profile; at: Position | null; x: number; y: number; z: number; yaw: number; waveUntil: number; stars: number }
+interface Other { avatar: Avatar; profile: Profile; at: Position | null; motion: Motion; x: number; y: number; z: number; waveUntil: number; stars: number }
 
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const scene = new THREE.Scene();
@@ -47,7 +48,7 @@ const PLACES: Record<ZoneId, () => Promise<{ build(): Promise<Zone> }>> = {
 const net = new Net();
 const rounds = new Rounds(net);
 const others = new Map<string, Other>();
-const me = { x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0, cheerUntil: 0 };
+const me = { x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, vx: 0, vz: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0, cheerUntil: 0 };
 const cheer = () => { me.cheerUntil = performance.now() + 2200; };
 const view = { yaw: 0, pitch: 0.22, distance: 5.2 };
 let started = false, dnd = load('dnd') === 'on';
@@ -275,6 +276,8 @@ function listen(): void {
   });
   addEventListener('keyup', (event) => keys.delete(event.code));
   addEventListener('blur', () => keys.clear());
+  // In the background the loop stands still. Without a last word the others would see us walk on.
+  document.addEventListener('visibilitychange', () => { if (started && document.hidden) { keys.clear(); me.vx = me.vz = 0; tell(0, true); } });
   const canvas = $('world');
   canvas.addEventListener('pointerdown', (event) => {
     if (!started) return;
@@ -327,7 +330,7 @@ function move(dt: number): void {
   const pressed = (...codes: string[]) => (codes.some((c) => keys.has(c)) ? 1 : 0);
   let x = pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft') + stick.x, y = pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown') - stick.y;
   const strength = Math.min(1, Math.hypot(x, y));
-  if (strength < 0.12 || panel.isOpen || travelling) { me.speed = 0; return; }
+  if (strength < 0.12 || panel.isOpen || travelling) { me.speed = me.vx = me.vz = 0; return; }
   const l = Math.hypot(x, y);
   x /= l; y /= l;
   const run = keys.has('ShiftLeft') || keys.has('ShiftRight') || (stick.id >= 0 && strength > 0.92);
@@ -347,7 +350,8 @@ function move(dt: number): void {
       break;
     }
   }
-  me.speed = Math.hypot(me.x - bx, me.z - bz) / dt;
+  me.vx = (me.x - bx) / dt; me.vz = (me.z - bz) / dt;
+  me.speed = Math.hypot(me.vx, me.vz);
 }
 function turn(from: number, to: number, share: number): number {
   const difference = ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -382,9 +386,10 @@ function placeCamera(): void {
   camera.lookAt(me.x + s * 0.8, height, me.z + c * 0.8);
 }
 
+const tell = (anim: number, last = false) => net.position({ zone: ZONES.indexOf(zone.id), x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase, vx: me.vx, vz: me.vz }, last);
 const eye = new THREE.Vector3(), along = new THREE.Vector3();
 const here: THREE.Vector3[] = [];
-let last = 0, sentAt = 0, sentKey = '', slowAt = 0, seenPeople = '';
+let last = 0, slowAt = 0, seenPeople = '';
 function frame(now: number): void {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000 || 0.016);
@@ -413,17 +418,19 @@ function frame(now: number): void {
   me.avatar!.update(dt, me.speed);
   const place = ZONES.indexOf(zone.id);
   for (const other of others.values()) {
-    const { avatar, at } = other;
+    const { avatar, at, motion } = other;
     avatar.group.visible = !!at && at.zone === place;
     if (!at) continue;
-    const px = other.x, pz = other.z, far = Math.hypot(at.x - px, at.z - pz) > 6, k = far ? 1 : 1 - Math.exp(-dt * 9);
-    other.x += (at.x - px) * k; other.z += (at.z - pz) * k; other.yaw = turn(other.yaw, at.yaw, 1 - Math.exp(-dt * 10));
+    const px = other.x, pz = other.z;
+    motion.update(now, dt);
+    other.x = motion.x; other.z = motion.z;
+    const step = Math.hypot(other.x - px, other.z - pz);
     if (at.zone === place) other.y += ((zone.ground?.(other.x, other.z) ?? 0) - other.y) * (1 - Math.exp(-dt * 12));
     avatar.group.position.set(other.x, other.y, other.z);
-    avatar.group.rotation.y = other.yaw;
+    avatar.group.rotation.y = motion.yaw;
     avatar.anim = now < other.waveUntil ? 'wave' : ANIMS[at.anim]!;
     avatar.phase += (at.phase - avatar.phase) * Math.min(1, dt * 14);
-    avatar.update(dt, far ? 0 : Math.hypot(other.x - px, other.z - pz) / dt);
+    avatar.update(dt, step > 3 ? 0 : step / dt); // a jump is not a run
   }
   greet(dt);
   placeCamera();
@@ -445,10 +452,7 @@ function frame(now: number): void {
   videos.follow(camera, renderer);
   renderer.render(scene, camera);
 
-  // The more people, the fewer messages from each. Standing still costs next to nothing.
-  const position: Position = { zone: place, x: me.x, z: me.z, yaw: me.yaw, anim, phase: me.phase }, key = JSON.stringify([place, me.x.toFixed(2), me.z.toFixed(2), me.yaw.toFixed(1), anim, me.phase.toFixed(1)]);
-  const pause = Math.max(110, others.size * 9);
-  if (now - sentAt > (key === sentKey ? 2500 : pause)) { net.position(position); sentAt = now; sentKey = key; }
+  tell(anim);
   if (now - slowAt > 200) { slowAt = now; hud(); lookForFeathers(); watchCircle(now); calls.tick(now); rounds.tick(); videos.tick(now, zone, me, !!near || travelling || !$('panel').hidden, calls.active); }
 }
 
@@ -597,7 +601,6 @@ async function start(name: string, look: number): Promise<void> {
   $('me').textContent = label(me.profile);
   film(true);
   await net.start(roomCode(), (self) => quests.sign(me.profile, self), {
-    joined: () => { sentKey = ''; },
     left: (user) => { calls.left(user); rounds.left(user); quests.left(user); forget(user); },
     profile(user, profile) {
       const known = others.get(user), stars = known?.stars ?? 0;
@@ -606,13 +609,15 @@ async function start(name: string, look: number): Promise<void> {
       const avatar = new Avatar(profile.look, sign(profile, stars));
       avatar.group.visible = false;
       scene.add(avatar.group);
-      others.set(user, { avatar, profile, at: known?.at ?? null, x: known?.x ?? 0, y: known?.y ?? 0, z: known?.z ?? 0, yaw: 0, waveUntil: 0, stars });
-      sentKey = '';
+      const motion = known?.motion ?? new Motion(), at = known?.at ?? net.place(user); // the position is often here before the profile
+      if (!known && at) motion.hear(at, performance.now());
+      others.set(user, { avatar, profile, at, motion, x: motion.x, y: known?.y ?? 0, z: motion.z, waveUntil: 0, stars });
     },
     position(user, at) {
       const other = others.get(user);
       if (!other) return;
-      if (!other.at || other.at.zone !== at.zone) Object.assign(other, { x: at.x, y: 0, z: at.z, yaw: at.yaw });
+      if (!other.motion.hear(at, performance.now())) return;
+      if (other.at?.zone !== at.zone) Object.assign(other, { x: at.x, y: 0, z: at.z });
       other.at = at;
     },
     wave(user) { const other = others.get(user); if (!other || distance(user) > WAVE_M) return; other.waveUntil = performance.now() + 2000; quests.wavedAt(user); toast(`👋 ${t('waves', nameOf(user))}`); },

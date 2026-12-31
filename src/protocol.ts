@@ -2,6 +2,7 @@ import { ANIM_COUNT, LOOK_COUNT, ZONE_COUNT } from './limits';
 import { stationById } from './games/stations';
 import { KEY, SIGNED } from './identity';
 import type { Shared } from './quests/log';
+import { decodePosition } from './wire';
 
 /** Everything other browsers send is untrusted. Whatever does not pass these checks is dropped. */
 export type Mode = 'versus' | 'coop';
@@ -9,8 +10,11 @@ export interface Profile {
   name: string; id: string; look: number;
   /** Public key of the identity, number of finished quests, and the signature that ties both to this connection */
   key?: string; stars?: number; proof?: string;
+  /** The latest format of positions that this browser reads, see wire.ts */
+  wire?: number;
 }
-export interface Position { zone: number; x: number; z: number; yaw: number; anim: number; phase: number }
+/** `vx`, `vz`: movement in metres per second. `clock` belongs to the binary format in wire.ts. */
+export interface Position { zone: number; x: number; z: number; yaw: number; anim: number; phase: number; vx: number; vz: number; clock?: number }
 export type GameMessage =
   | { t: 'open'; id: string; station: string; mode: Mode; players: string[] }
   | { t: 'join' | 'leave' | 'close'; id: string }
@@ -38,17 +42,19 @@ export const cleanText = (v: unknown, max: number): string =>
 export function readProfile(v: unknown): Profile | null {
   if (!record(v) || !whole(v.look, LOOK_COUNT - 1) || typeof v.id !== 'string' || !/^[0-9a-f]{5}$/.test(v.id)) return null;
   const signed = typeof v.key === 'string' && KEY.test(v.key) && typeof v.proof === 'string' && SIGNED.test(v.proof) && whole(v.stars, 99);
-  return { name: cleanText(v.name, 16), id: v.id, look: v.look, ...(signed ? { key: v.key as string, proof: v.proof as string, stars: v.stars as number } : {}) };
+  return { name: cleanText(v.name, 16), id: v.id, look: v.look, ...(signed ? { key: v.key as string, proof: v.proof as string, stars: v.stars as number } : {}), ...(whole(v.wire, 99) ? { wire: v.wire } : {}) };
 }
 export function readWitness(v: unknown): WitnessMessage | null {
   if (!record(v) || !key(v.ref) || (v.kind !== 'team' && v.kind !== 'circle' && v.kind !== 'wave')) return null;
   return Number.isSafeInteger(v.at) && typeof v.sig === 'string' && SIGNED.test(v.sig) ? { kind: v.kind, ref: v.ref, at: v.at as number, sig: v.sig } : null;
 }
+/** Lists are the format before wire.ts. Players who have not reloaded the page since the update still send it. */
 export function readPosition(v: unknown): Position | null {
-  if (!Array.isArray(v) || v.length !== 6 || !v.every(Number.isFinite)) return null;
+  if (!Array.isArray(v)) return decodePosition(v);
+  if (v.length !== 6 || !v.every(Number.isFinite)) return null;
   const [zone, x, z, yaw, anim, phase] = v as [number, number, number, number, number, number];
   if (!whole(zone, ZONE_COUNT - 1) || !whole(anim, ANIM_COUNT - 1) || Math.abs(x) > 2000 || Math.abs(z) > 400) return null;
-  return { zone, x, z, yaw: yaw % (2 * Math.PI), anim, phase: Math.min(1, Math.max(0, phase)) };
+  return { zone, x, z, yaw: yaw % (2 * Math.PI), anim, phase: Math.min(1, Math.max(0, phase)), vx: 0, vz: 0 };
 }
 export function readGame(v: unknown): GameMessage | null {
   if (!record(v) || !key(v.id)) return null;
