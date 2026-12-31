@@ -3,6 +3,9 @@ export type Lang = 'de' | 'en';
 export const pickLang = (languages: readonly string[]): Lang => (/^de\b/i.test(languages[0] ?? '') ? 'de' : 'en');
 export const lang: Lang = pickLang(typeof navigator === 'undefined' ? ['de'] : navigator.languages?.length ? navigator.languages : [navigator.language]);
 
+/** For words that belong to one place only, such as posters */
+export const say = (de: string, en: string): string => (lang === 'de' ? de : en);
+
 const TEXTS = {
   title: ['GISW Open World', 'GISW Open World'],
   subtitle: ['Triff deine Freunde auf dem Campus, spielt und lernt zusammen.', 'Meet your friends on campus, play and learn together.'],
@@ -21,6 +24,7 @@ const TEXTS = {
   ],
   unofficial: ['Freies Projekt, keine offizielle Seite der Schule. Karte: © OpenStreetMap-Mitwirkende', 'Independent project, not an official page of the school. Map: © OpenStreetMap contributors'],
   loading: ['Campus wird gebaut …', 'Building the campus …'],
+  loadingZone: ['{0} wird geladen …', 'Loading {0} …'], loadFail: ['Der Raum lässt sich gerade nicht laden. Prüfe deine Verbindung.', 'The room cannot be loaded right now. Check your connection.'],
   user: ['Nutzer', 'User'],
   you: ['du', 'you'],
   zone_campus: ['Campus', 'Campus'], zone_kiga: ['Kindergarten', 'Kindergarten'], zone_grund: ['Grundschule', 'Elementary school'],

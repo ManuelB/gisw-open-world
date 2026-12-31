@@ -5,21 +5,22 @@ import * as THREE from 'three';
 import { $, el, load, save, toast } from './dom';
 import { play, setSound, soundOn } from './audio';
 import { lang, t } from './i18n';
-import { ANIMS, Avatar, LOOKS } from './avatar';
+import { ANIMS, Avatar } from './avatar';
 import { Calls } from './call';
+import { firstLook, lookPicker } from './look-picker';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
 import { Net, newRoomCode, roomCode } from './net';
 import { cleanText, type Position, type Profile } from './protocol';
 import { agree, hasConsent, track, withdraw } from './stats';
-import { buildCampus, PLAN } from './world/campus';
-import { buildInteriors } from './world/interiors';
-import { collide, inside, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
+import { skyImage } from './world/assets';
+import { PLAN } from './world/campus';
+import { collide, inside, STEP, ZONES, type Spot, type Zone, type ZoneId } from './world/kit';
 
 document.documentElement.lang = lang;
 const WALK = 4.2, RUN = 8.5, MEET_M = 4, CALL_M = 14, RADIUS = 0.35;
 
-interface Other { avatar: Avatar; profile: Profile; at: Position | null; x: number; z: number; yaw: number; waveUntil: number }
+interface Other { avatar: Avatar; profile: Profile; at: Position | null; x: number; y: number; z: number; yaw: number; waveUntil: number }
 
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const scene = new THREE.Scene();
@@ -27,13 +28,15 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 700);
 let renderer: THREE.WebGLRenderer;
 const sun = new THREE.DirectionalLight('#fff0d0', 2.6);
 const sky = new THREE.HemisphereLight('#dcecff', '#8a7a58', 1.7);
-const zones = new Map<ZoneId, Zone>();
 let zone: Zone;
+const PLACES: Record<ZoneId, () => Promise<{ build(): Promise<Zone> }>> = {
+  campus: () => import('./world/campus'), kiga: () => import('./world/rooms/kiga'), grund: () => import('./world/rooms/grund'), ober: () => import('./world/rooms/ober'), gym: () => import('./world/rooms/gym'),
+};
 
 const net = new Net();
 const rounds = new Rounds(net);
 const others = new Map<string, Other>();
-const me = { x: 0, z: 0, yaw: Math.PI, speed: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0 };
+const me = { x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, avatar: null as Avatar | null, profile: { name: '', id: '00000', look: 0 } as Profile, anim: 0, phase: 0, waveUntil: 0 };
 const view = { yaw: 0, pitch: 0.22, distance: 5.2 };
 let started = false, dnd = load('dnd') === 'on';
 
@@ -50,65 +53,105 @@ function distance(user: string): number {
 
 // ---------------------------------------------------------------- World
 
-function setup(): void {
+let mirrors: THREE.PMREMGenerator;
+async function setup(): Promise<void> {
   renderer = new THREE.WebGLRenderer({ canvas: $<HTMLCanvasElement>('world'), antialias: true, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  mirrors = new THREE.PMREMGenerator(renderer);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(isTouch ? 1024 : 2048);
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.05;
   scene.add(sun, sun.target, sky);
-  for (const z of [buildCampus(), ...buildInteriors()]) { zones.set(z.id, z); z.group.visible = false; scene.add(z.group); }
-  enter('campus', zones.get('campus')!.spawn);
   resize();
   addEventListener('resize', resize);
+  const campus = (await loadZone('campus')).zone;
+  await enter(campus, campus.spawn);
+}
+
+interface Ready { zone: Zone; env: THREE.Texture | null }
+const ready = new Map<ZoneId, Promise<Ready>>();
+/** Rooms are only loaded when somebody comes near them. */
+function loadZone(id: ZoneId): Promise<Ready> {
+  let entry = ready.get(id);
+  if (!entry) {
+    entry = PLACES[id]().then((m) => m.build()).then(async (built) => {
+      const env = built.light.env ? await skyImage(built.light.env).then((image) => mirrors.fromEquirectangular(image).texture, () => null) : null;
+      built.group.visible = false;
+      scene.add(built.group);
+      return { zone: built, env };
+    });
+    ready.set(id, entry);
+    entry.catch(() => ready.delete(id));
+  }
+  return entry;
+}
+/** Slow devices get a coarser picture instead of a jerky one. */
+let sharpness = 1, slowFrames = 0;
+function adapt(dt: number): void {
+  if (document.hidden || dt > 0.099) return;
+  slowFrames = dt > 1 / 32 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
+  if (slowFrames > 45 && sharpness > 0.5) { sharpness -= 0.17; slowFrames = 0; resize(); }
 }
 function resize(): void {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 2) * sharpness);
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
 }
-function enter(id: ZoneId, at: { x: number; z: number; yaw: number }): void {
+async function enter(next: Zone, at: { x: number; z: number; yaw: number }): Promise<void> {
   if (zone) zone.group.visible = false;
-  zone = zones.get(id)!;
+  zone = next;
   zone.group.visible = true;
-  const indoors = id !== 'campus';
-  Object.assign(me, { x: at.x, z: at.z, yaw: at.yaw });
+  const { light } = zone, indoors = zone.id !== 'campus', reach = indoors ? 18 : 45;
+  Object.assign(me, { x: at.x, z: at.z, yaw: at.yaw, y: zone.ground?.(at.x, at.z) ?? 0 });
   view.yaw = at.yaw;
   view.distance = indoors ? 4 : 5.2;
-  scene.background = new THREE.Color(indoors ? '#14333a' : '#a9cfe6');
-  scene.fog = indoors ? null : new THREE.Fog('#bfdaea', 130, 460);
-  sky.intensity = indoors ? 2.5 : 1.7;
-  sun.intensity = indoors ? 1.5 : 2.6;
-  $('zone').textContent = t(`zone_${id}`);
+  scene.background = new THREE.Color(light.background ?? '#14333a');
+  scene.fog = light.fog ? new THREE.Fog(light.fog.color, light.fog.near, light.fog.far) : null;
+  scene.environment = (await loadZone(zone.id)).env;
+  scene.environmentIntensity = light.envIntensity ?? 1;
+  sky.intensity = light.sky;
+  sun.intensity = light.sun;
+  renderer.toneMappingExposure = light.exposure ?? 0.95;
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 220 });
+  sun.shadow.camera.updateProjectionMatrix();
+  $('zone').textContent = t(`zone_${zone.id}`);
   $('map').hidden = indoors;
 }
 let travelling = false;
 /** Through a door, or straight to a room from the menu */
-function travel(to: ZoneId): void {
+async function travel(to: ZoneId): Promise<void> {
   if (travelling) return;
   travelling = true;
   const from = zone.id;
   play('door');
+  $('fade').textContent = '';
   $('fade').classList.add('on');
-  setTimeout(() => {
-    let at = zones.get(to)!.spawn;
+  const hint = setTimeout(() => { $('fade').textContent = t('loadingZone', t(`zone_${to}`)); }, 500);
+  try {
+    const [{ zone: next }] = await Promise.all([loadZone(to), new Promise((ok) => setTimeout(ok, 200))]);
+    let at = next.spawn;
     if (to === 'campus' && from !== 'campus') {
-      const door = zones.get('campus')!.spots.find((s) => s.to === from)!, points = zones.get('campus')!.walls;
+      const door = next.spots.find((s) => s.to === from)!;
       // Look away from the building
-      const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !points.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
+      const yaw = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i * Math.PI) / 4).find((a) => !next.walls.some((ring) => [2, 5, 9].some((d) => inside(door.x + Math.sin(a) * d, door.z + Math.cos(a) * d, ring)))) ?? 0;
       at = { x: door.x, z: door.z, yaw };
     }
-    enter(to, at);
+    await enter(next, at);
+    // Uploads the new textures while the screen is still dark
+    placeCamera();
+    renderer.render(scene, camera);
     track('room_enter', { room: to });
-    $('fade').classList.remove('on');
-    travelling = false;
-  }, 200);
+  } catch (error) {
+    console.warn('Room:', error);
+    toast(t('loadFail'));
+  }
+  clearTimeout(hint);
+  $('fade').classList.remove('on');
+  travelling = false;
 }
 
 // ---------------------------------------------------------------- Input
@@ -169,7 +212,7 @@ function drawStick(): void {
 let near: Spot | null = null;
 function use(): void {
   if (!near || panel.isOpen || travelling) return;
-  if (near.to) travel(near.to);
+  if (near.to) void travel(near.to);
   else { keys.clear(); panel.open(near.station!); }
 }
 
@@ -189,7 +232,16 @@ function move(dt: number): void {
   // Without the mouse, the view slowly follows.
   if (looking < 0) view.yaw = turn(view.yaw, me.yaw, dt * 1.1 * Math.max(0, Math.abs(x)) * (y >= 0 ? 1 : 0.3));
   const [bx, bz] = [me.x, me.z], steps = Math.ceil((speed * dt) / 0.2);
-  for (let i = 0; i < steps; i++) [me.x, me.z] = collide(zone, me.x + (dx * speed * dt) / steps, me.z + (dz * speed * dt) / steps, RADIUS);
+  const floor = (px: number, pz: number) => zone.ground?.(px, pz) ?? 0;
+  for (let i = 0; i < steps; i++) {
+    const before = floor(me.x, me.z), way: [number, number][] = [[dx, dz], [dx, 0], [0, dz]]; // along the edge if it is too high
+    for (const [wx, wz] of way) {
+      const [nx, nz] = collide(zone, me.x + (wx * speed * dt) / steps, me.z + (wz * speed * dt) / steps, RADIUS);
+      if (floor(nx, nz) - before > STEP) continue;
+      me.x = nx; me.z = nz;
+      break;
+    }
+  }
   me.speed = Math.hypot(me.x - bx, me.z - bz) / dt;
 }
 function turn(from: number, to: number, share: number): number {
@@ -197,7 +249,7 @@ function turn(from: number, to: number, share: number): number {
   return from + difference * Math.min(1, share);
 }
 function placeCamera(): void {
-  const height = 1.5, cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), s = Math.sin(view.yaw), c = Math.cos(view.yaw);
+  const height = me.y + 1.5, cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), s = Math.sin(view.yaw), c = Math.cos(view.yaw);
   let d = view.distance, x = me.x, z = me.z;
   const b = zone.bounds;
   if (zone.height) {
@@ -210,7 +262,7 @@ function placeCamera(): void {
     }
     x = me.x - s * cp * d; z = me.z - c * cp * d;
   }
-  camera.position.set(x, Math.min((zone.height ?? 99) - 0.3, Math.max(0.35, height + 0.35 + sp * d)), z);
+  camera.position.set(x, Math.min((zone.height ?? 99) - 0.3, Math.max((zone.ground?.(x, z) ?? 0) + 0.35, height + 0.35 + sp * d)), z);
   camera.lookAt(me.x + s * 0.8, height, me.z + c * 0.8);
 }
 
@@ -228,9 +280,12 @@ function frame(now: number): void {
     renderer.render(scene, camera);
     return;
   }
+  adapt(dt);
   move(dt);
+  me.y += ((zone.ground?.(me.x, me.z) ?? 0) - me.y) * (1 - Math.exp(-dt * 14));
+  zone.update?.(dt, now / 1000);
   const waving = now < me.waveUntil, anim = waving ? ANIMS.indexOf('wave') : me.anim;
-  me.avatar!.group.position.set(me.x, 0, me.z);
+  me.avatar!.group.position.set(me.x, me.y, me.z);
   me.avatar!.group.rotation.y = me.yaw;
   me.avatar!.anim = ANIMS[anim]!;
   me.avatar!.phase = me.phase;
@@ -242,17 +297,23 @@ function frame(now: number): void {
     if (!at) continue;
     const px = other.x, pz = other.z, far = Math.hypot(at.x - px, at.z - pz) > 6, k = far ? 1 : 1 - Math.exp(-dt * 9);
     other.x += (at.x - px) * k; other.z += (at.z - pz) * k; other.yaw = turn(other.yaw, at.yaw, 1 - Math.exp(-dt * 10));
-    avatar.group.position.set(other.x, 0, other.z);
+    if (at.zone === here) other.y += ((zone.ground?.(other.x, other.z) ?? 0) - other.y) * (1 - Math.exp(-dt * 12));
+    avatar.group.position.set(other.x, other.y, other.z);
     avatar.group.rotation.y = other.yaw;
     avatar.anim = now < other.waveUntil ? 'wave' : ANIMS[at.anim]!;
     avatar.phase += (at.phase - avatar.phase) * Math.min(1, dt * 14);
     avatar.update(dt, far ? 0 : Math.hypot(other.x - px, other.z - pz) / dt);
   }
   placeCamera();
+  const free = (globalThis as { game?: { eye?: { from: [number, number, number]; to: [number, number, number] } | null } }).game?.eye; // only in tests
+  me.avatar!.group.visible = !free;
+  if (free) { camera.position.set(...free.from); camera.lookAt(...free.to); }
   // Signs right in front of the camera would hide everything.
   for (const child of zone.group.children) if (child instanceof THREE.Sprite) child.visible = child.position.distanceToSquared(eye.copy(camera.position).sub(zone.group.position)) > 9;
   sun.target.position.set(me.x, 0, me.z);
-  sun.position.set(me.x + 45, 80, me.z + 55);
+  const [fx, fy, fz] = zone.light.sunFrom ?? [45, 80, 55];
+  sun.target.position.y = me.y;
+  sun.position.set(me.x + fx, fy, me.z + fz);
   renderer.render(scene, camera);
 
   // The more people, the fewer messages from each. Standing still costs next to nothing.
@@ -287,6 +348,9 @@ function hud(): void {
     for (const other of others.values()) if (other.at?.zone === 0) dot(other.x, other.z, '#7fd0ff', 4);
     dot(me.x, me.z, '#c8402f', 5.5);
   }
+  // Close to a door the room behind it starts to load.
+  const door = zone.spots.find((s) => s.to && s.to !== 'campus' && Math.hypot(s.x - me.x, s.z - me.z) < 22);
+  if (door) loadZone(door.to!).catch(() => {});
   // Closest door or game
   near = zone.spots.filter((s) => Math.hypot(s.x - me.x, s.z - me.z) < s.r).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0] ?? null;
   const prompt = $('prompt'), station = near?.station, key = isTouch ? '' : '[E] ';
@@ -326,7 +390,7 @@ function simplePanel(title: string, ...content: (Node | string | false)[]): void
   $('panel').replaceChildren(el('div', { class: 'board', role: 'dialog', 'aria-label': title }, el('header', {}, el('h2', {}, title), el('button', { 'aria-label': t('close'), onclick: closePanel }, '✕')), ...content));
 }
 function places(): void {
-  simplePanel(`🧭 ${t('goTo')}`, el('div', { class: 'modes' }, ...ZONES.map((id, i) => el('button', { onclick: () => { closePanel(); if (id !== zone.id || id === 'campus') travel(id); } }, el('strong', {}, `${['🌳', '🦓', '📚', '🧪', '🏐'][i]} ${t(`zone_${id}`)}`)))));
+  simplePanel(`🧭 ${t('goTo')}`, el('div', { class: 'modes' }, ...ZONES.map((id, i) => el('button', { onclick: () => { closePanel(); if (id !== zone.id || id === 'campus') void travel(id); } }, el('strong', {}, `${['🌳', '🦓', '📚', '🧪', '🏐'][i]} ${t(`zone_${id}`)}`)))));
 }
 function settings(): void {
   const toggle = (text: string, on: boolean, change: (value: boolean) => void) => el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: on, onchange: (event: Event) => change((event.target as HTMLInputElement).checked) }), text);
@@ -344,39 +408,19 @@ function settings(): void {
 // ---------------------------------------------------------------- Start
 
 function startScreen(): void {
-  let look = Number(load('look') ?? Math.floor(Math.random() * LOOKS)) % LOOKS || 0;
-  const face = el('canvas', { width: 180, height: 180 });
-  face.style.width = face.style.height = '90px';
-  const draw = () => portrait(look, face);
+  let look = firstLook();
   const name = el('input', { type: 'text', maxLength: 16, value: load('name') ?? '', autocomplete: 'off', placeholder: `${t('user')} 3f2a9` });
   const go = el('button', { class: 'primary' }, t('play'));
   go.addEventListener('click', () => { go.disabled = true; start(cleanText(name.value, 16), look).catch((error) => { console.warn('Start:', error); track('network', { ok: false }); }); });
   name.addEventListener('keydown', (event) => { if (event.key === 'Enter') go.click(); });
   $('start-board').replaceChildren(
     el('div', {}, el('h1', {}, t('title')), el('p', {}, t('subtitle'))),
-    el('div', { class: 'look' }, face, el('button', { onclick: () => { look = Math.floor(Math.random() * LOOKS); draw(); } }, `🎲 ${t('newLook')}`)),
+    lookPicker(look, (next) => { look = next; }, () => renderer, resize),
     el('label', {}, el('span', {}, t('nameLabel')), name, el('small', {}, t('nameHint'))),
     el('p', { class: 'dim' }, t('consent')), go,
     el('details', {}, el('summary', {}, t('more')), t('moreText')),
     el('small', {}, t('unofficial')));
-  draw();
   if (hasConsent()) name.focus();
-}
-/** Draws the avatar with the big renderer and copies the picture. */
-function portrait(look: number, target: HTMLCanvasElement): void {
-  const avatar = new Avatar(look, ' '), small = new THREE.Scene(), eye = new THREE.PerspectiveCamera(30, 1, 0.1, 10), light = new THREE.DirectionalLight('#fff', 2.4);
-  light.position.set(1, 2, 3);
-  avatar.update(0, 0);
-  small.background = new THREE.Color('#2f6470');
-  small.add(avatar.group, light, new THREE.HemisphereLight('#fff', '#8a7a58', 1.8));
-  eye.position.set(0.5, 1.45, 1.9);
-  eye.lookAt(0, 1.22, 0);
-  renderer.setPixelRatio(1);
-  renderer.setSize(180, 180, false);
-  renderer.render(small, eye);
-  target.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
-  avatar.dispose();
-  resize();
 }
 
 async function start(name: string, look: number): Promise<void> {
@@ -405,13 +449,13 @@ async function start(name: string, look: number): Promise<void> {
       const avatar = new Avatar(profile.look, label(profile));
       avatar.group.visible = false;
       scene.add(avatar.group);
-      others.set(user, { avatar, profile, at: known?.at ?? null, x: known?.x ?? 0, z: known?.z ?? 0, yaw: 0, waveUntil: 0 });
+      others.set(user, { avatar, profile, at: known?.at ?? null, x: known?.x ?? 0, y: known?.y ?? 0, z: known?.z ?? 0, yaw: 0, waveUntil: 0 });
       sentKey = '';
     },
     position(user, at) {
       const other = others.get(user);
       if (!other) return;
-      if (!other.at || other.at.zone !== at.zone) Object.assign(other, { x: at.x, z: at.z, yaw: at.yaw });
+      if (!other.at || other.at.zone !== at.zone) Object.assign(other, { x: at.x, y: 0, z: at.z, yaw: at.yaw });
       other.at = at;
     },
     wave(user) { const other = others.get(user); if (!other || distance(user) > CALL_M) return; other.waveUntil = performance.now() + 2000; toast(`👋 ${t('waves', nameOf(user))}`); },
@@ -435,7 +479,7 @@ async function boot(): Promise<void> {
   $('start-board').textContent = t('loading');
   // The signs in the world are painted with the font, so it has to be there first.
   await Promise.all([document.fonts.load('700 40px Andika'), document.fonts.load('400 40px Andika')]).catch(() => {});
-  try { setup(); } catch (error) { console.error(error); $('start-board').textContent = t('noWebgl'); return; }
+  try { await setup(); } catch (error) { console.error(error); $('start-board').textContent = t('noWebgl'); return; }
   texts();
   drawPlan();
   listen();
@@ -444,5 +488,5 @@ async function boot(): Promise<void> {
   addEventListener('hashchange', () => location.reload());
   addEventListener('pagehide', () => { calls.end(); void net.leave(); });
 }
-if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, travel, view, get zone() { return zone; }, renderer: () => renderer } }); // for the end-to-end test
+if (import.meta.env.VITE_RELAYS) Object.assign(globalThis, { game: { me, net, others, rounds, calls, panel, travel, view, get zone() { return zone; }, renderer: () => renderer, scene } }); // for the end-to-end test
 void boot();

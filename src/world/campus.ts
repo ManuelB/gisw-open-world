@@ -108,18 +108,19 @@ function ribbon(points: Point[], width: number): THREE.BufferGeometry {
   return geometry;
 }
 
-export function buildCampus(): Zone {
+export async function build(): Promise<Zone> {
   const b = new Builder();
   const zone: Zone = {
     id: 'campus', group: b.group, bounds: { x0: -185, x1: 112, z0: -178, z1: 92 }, boxes: b.boxes, walls: [], posts: [], spots: [],
-    spawn: { x: -43, z: -17, yaw: -2.05 },
+    spawn: { x: -43, z: -17, yaw: -2.05 }, finds: b.finds,
+    light: { env: 'autumn_park', envIntensity: 0.55, sky: 0.7, sun: 3, background: '#a9cfe6', fog: { color: '#bfdaea', near: 130, far: 460 } },
   };
   const r = seeded(20854);
 
   // Ground. Nothing lies below it, so it is painted in order without a depth test and cannot flicker.
   let order = -100;
   const ground = (geometry: THREE.BufferGeometry, color: string, map?: THREE.Texture) => {
-    const material = new THREE.MeshLambertMaterial({ color, map: map ?? null, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const material = new THREE.MeshStandardMaterial({ color, map: map ?? null, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(geometry, material);
     mesh.renderOrder = order++;
     mesh.receiveShadow = true;
@@ -175,7 +176,7 @@ export function buildCampus(): Zone {
         b.mesh(flat(slab), paint('#d8d5cd', { side: THREE.BackSide }), 0, y - 0.18, 0);
         if (floor < 3) {
           const rail = grow(points, 1.85);
-          b.mesh(walls(rail, y + 0.1, y + 1, 1, 1), new THREE.MeshLambertMaterial({ color: '#e4e8ea', transparent: true, opacity: 0.55, side: THREE.DoubleSide }), 0, 0, 0, false);
+          b.mesh(walls(rail, y + 0.1, y + 1, 1, 1), new THREE.MeshStandardMaterial({ color: '#e4e8ea', transparent: true, opacity: 0.55, side: THREE.DoubleSide }), 0, 0, 0, false);
           b.mesh(walls(rail, y + 1, y + 1.08, 1, 1), paint('#ffffff', { side: THREE.DoubleSide }), 0, 0, 0, false);
         }
       }
@@ -185,7 +186,7 @@ export function buildCampus(): Zone {
   // Slanted yellow columns in front of the science building
   const [sx, sz, ex, ez] = [-34.2, -93.3, -36.8, -105.7];
   for (let i = 0; i < 6; i++) b.tube(0.13, 0.13, 3.9, sx + ((ex - sx) * i) / 5 + 1.4, -0.05, sz + ((ez - sz) * i) / 5, '#e09a2e').rotation.z = i % 2 ? 0.2 : -0.14;
-  const skylight = new THREE.MeshLambertMaterial({ color: '#9fd0dd', transparent: true, opacity: 0.8 });
+  const skylight = new THREE.MeshStandardMaterial({ color: '#9fd0dd', transparent: true, opacity: 0.8 });
   b.mesh(new THREE.ConeGeometry(3.6, 2.2, 4), skylight, -142.5, 5.3, -41.5).rotation.y = 0.5;
 
   // Doors
@@ -235,7 +236,7 @@ export function buildCampus(): Zone {
   }
   const trunk = new THREE.CylinderGeometry(0.16, 0.3, 4, 6).translate(0, 2, 0);
   const crown = mergeGeometries([[0, 5.2, 0, 2.2], [1.1, 4.4, 0.5, 1.5], [-1, 4.5, -0.6, 1.6], [0.1, 6.6, -0.3, 1.4]].map(([x, y, z, s]) => new THREE.IcosahedronGeometry(s, 1).translate(x!, y!, z!)));
-  const trunks = new THREE.InstancedMesh(trunk, paint('#5b4636'), spots.length), crowns = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({ flatShading: true }), spots.length);
+  const trunks = new THREE.InstancedMesh(trunk, paint('#5b4636'), spots.length), crowns = new THREE.InstancedMesh(crown, new THREE.MeshStandardMaterial({ flatShading: true }), spots.length);
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), color = new THREE.Color();
   const autumn = ['#e8b51f', '#f2c832', '#c94a2b', '#a83226', '#d9812b', '#7f9a3c', '#5f8238', '#93a63f'];
   spots.forEach(([x, z, s], i) => {
@@ -256,6 +257,7 @@ export function buildCampus(): Zone {
   }
 
   props(b);
+  b.bake();
   return zone;
 }
 
@@ -274,7 +276,7 @@ function props(b: Builder): void {
     const g = new THREE.Group();
     const bar = (bw: number, bh: number, bx: number, y: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.12), paint('#ffffff')); m.position.set(bx, y, 0); m.castShadow = true; g.add(m); };
     bar(0.12, 2.3, -w / 2, 1.15); bar(0.12, 2.3, w / 2, 1.15); bar(w + 0.12, 0.12, 0, 2.3);
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: 0.25, side: THREE.DoubleSide }));
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.6), new THREE.MeshStandardMaterial({ color: '#fff', transparent: true, opacity: 0.25, side: THREE.DoubleSide }));
     net.position.set(0, 1.1, -0.8); net.rotation.x = 0.6; g.add(net);
     g.position.set(x, 0, z); g.rotation.y = yaw; b.group.add(g);
   };
@@ -289,7 +291,7 @@ function props(b: Builder): void {
 
   // Beach volleyball
   b.tube(0.07, 0.07, 2.5, -4.5, 0, -63.5, '#d8b13a'); b.tube(0.07, 0.07, 2.5, 8, 0, -70.5, '#d8b13a');
-  const net = b.mesh(new THREE.PlaneGeometry(14.3, 0.9), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: 0.45, side: THREE.DoubleSide }), 1.75, 2, -67, false);
+  const net = b.mesh(new THREE.PlaneGeometry(14.3, 0.9), new THREE.MeshStandardMaterial({ color: '#fff', transparent: true, opacity: 0.45, side: THREE.DoubleSide }), 1.75, 2, -67, false);
   net.rotation.y = 0.51;
 
   // Playgrounds
