@@ -160,7 +160,7 @@ export function site(s: Site): void {
   retain(s, [[-69.3, -10.6], [-71.4, -19.6], [-73.6, -19.2]], { above: 0.5, level: PLAZA_Y, thick: 0.34 }); solid.fence([[-69.3, -10.6], [-71.4, -19.6], [-73.6, -19.2]]);
   // Yard of the kindergarten: wall at the stairs' upper end. High brick walls close the narrow gap below the edge of the roof.
   retain(s, [[-73.6, -19.2], [-74.1, -21], [-75.3, -25.5]], { above: 0.5, level: PLAZA_Y, thick: 0.34 });
-  retain(s, WALLS.yard, { above: 0.85, thick: 0.34 }); solid.fence(WALLS.yard);
+  for (const path of [WALLS.yard, WALLS.north]) { retain(s, path, { above: 0.85, thick: 0.34 }); solid.fence(path); }
   for (const gap of [[[-61.35, -12.05], [-62.2, -10.75]], [[-69.35, -10.6], [-68, -9.65]]] as Point[][]) { retain(s, gap, { above: 0, level: 3.4, thick: 0.34, below: 1.6 }); solid.fence(gap); }
   // Name of the school: white letters that stand on the bricks
   {
