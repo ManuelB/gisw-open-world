@@ -31,7 +31,12 @@ export const SCIENCE = way(IDS.SCIENCE), SCIENCE_WALL = grow(SCIENCE, -1.3), GYM
 export const HALL = outward([[-106.5, -117.4], [-92.6, -121.1], [-88.7, -103.3], [-84.9, -86.5], [-99.4, -83], [-103, -100.5]]);
 export const KIGA_ROOF = outward([[-45, -9.3], [-57.1, -6.9], [-60.1, -6.3], [-61.3, -12.1], [-69.3, -10.6], [-63.9, 20.2], [-40.2, 15.5]]), KIGA_WALL = grow(KIGA_ROOF, -1.1);
 /** Kindergarten with its playground on the terrace */
-export const KIGA_TERRACE = way(IDS.KINDERGARTEN);
+export const KIGA_TERRACE = way(IDS.KINDERGARTEN).flatMap((p): Point[] => {
+  // In the map it reaches to the edge of the roof. Here it ends at the walls.
+  const inner: [number, number, ...Point[]][] = [[-40.2, 15.5, [-42.2, 13.9]], [-45, -9.3, [-46.3, -7.4]], [-57.1, -6.9, [-57.4, -5.2]], [-60.1, -6.3, [-61.6, -4.4]], [-61.3, -12.1, [-62.7, -9.8]], [-69.3, -10.6, [-68, -9], [-69.3, -10.5]]];
+  const hit = inner.find(([x, z]) => Math.hypot(p[0] - x, p[1] - z) < 0.5);
+  return hit ? (hit.slice(2) as Point[]) : [p];
+});
 
 // ---------------------------------------------------------------- Built ground
 export interface Platform { ring: Point[]; y: (x: number, z: number) => number; bare?: boolean }

@@ -22,7 +22,7 @@ export class Signs {
     if (y + h > size) throw new Error('No space for another sign');
     c.save(); c.translate(x, y); c.beginPath(); c.rect(0, 0, w, h); c.clip(); draw(c); c.restore();
     this.x += w + 6; this.row = Math.max(this.row, h); this.texture.needsUpdate = true;
-    return [x / size, 1 - (y + h) / size, (x + w) / size, 1 - y / size];
+    return [(x + 2) / size, 1 - (y + h - 2) / size, (x + w - 2) / size, 1 - (y + 2) / size]; // two pixels less: no thin line from the empty space around it
   }
 }
 /** Text in the middle of a line that never gets wider than `width` */

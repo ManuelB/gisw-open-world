@@ -9,7 +9,7 @@ interface Species { tile: number; h: number; clear: number; r: number; stem: num
 const dome = (t: number) => Math.sqrt(Math.max(0, 1 - (t * 1.16 - 0.3) ** 2 * 1.32)), cone = (t: number) => 1 - t * 0.93, egg = (t: number) => Math.sin(Math.PI * Math.min(1, t * 0.78 + 0.2)) ** 0.8;
 export const SPECIES: Record<Kind, Species> = {
   ginkgo: { tile: 0, h: 8.6, clear: 0.25, r: 2.3, stem: 0.14, branches: 17, cards: 330, card: 1, rise: 0.95, shape: (t) => egg(t) * (1 - t * 0.25), tints: ['#ffd21a', '#ffd92e', '#ffc814', '#ffe04a'], bark: '#b9ab98' },
-  maple: { tile: 1, h: 9.5, clear: 0.27, r: 3.4, stem: 0.17, branches: 15, cards: 360, card: 1.25, rise: 0.7, shape: egg, tints: ['#c8321f', '#d9482a', '#a82a22', '#e2652b', '#b83a1f'], bark: '#8f857a' },
+  maple: { tile: 1, h: 9.5, clear: 0.27, r: 3.4, stem: 0.17, branches: 15, cards: 360, card: 1.25, rise: 0.7, shape: egg, tints: ['#d4472f', '#de5a35', '#bd3d30', '#e6743a', '#c94d30'], bark: '#8f857a' },
   oak: { tile: 3, h: 16, clear: 0.3, r: 7.2, stem: 0.42, branches: 19, cards: 620, card: 2.1, rise: 0.5, shape: dome, tints: ['#b5652a', '#9d4a24', '#c98a35', '#a87a30', '#8f7a35'], bark: '#7d7064' },
   locust: { tile: 2, h: 9.2, clear: 0.3, r: 4.2, stem: 0.15, branches: 13, cards: 340, card: 1.35, rise: 0.75, shape: (t) => 0.45 + 0.6 * Math.sin(Math.PI * Math.min(1, t * 0.85 + 0.1)), tints: ['#d9c03a', '#c9bf45', '#e3bd2f', '#b9b547'], bark: '#6f655b' },
   linden: { tile: 3, h: 13, clear: 0.27, r: 4.3, stem: 0.24, branches: 18, cards: 470, card: 1.65, rise: 0.7, shape: egg, tints: ['#8f9a3f', '#a8a042', '#c7a53a', '#7f8f3c', '#d0923a'], bark: '#80756a' },
@@ -148,7 +148,7 @@ export function plant(kind: 'bush' | 'hedge' | 'reed' | 'flowers', seed = 1): TH
   const r = seeded(seed * 31 + kind.length), m = new Mold(), list: Card[] = [];
   if (kind === 'hedge') {
     const g = new THREE.BoxGeometry(1.02, 0.86, 0.72).translate(0, 0.43, 0), uv = g.attributes.uv!; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...tile(BARK, uv.getX(i), uv.getY(i)));
-    m.add(none, '#39492c', g);
+    m.add(none, '#4b6136', g);
     for (let i = 0; i < 60; i++) { const side = i % 6, x = r() - 0.5, y = 0.1 + r() * 0.8, z = (r() - 0.5) * 0.8; const at: V3 = side < 2 ? [x, y, 0.38] : side < 4 ? [x, y, -0.38] : [x, 0.92, z]; list.push({ at, out: new THREE.Vector3(0, side === 4 ? 1 : 0.45, side < 2 ? 1 : side < 4 ? -1 : 0).normalize(), size: 0.4 + r() * 0.16, light: (0.62 + y * 0.5) * (0.85 + r() * 0.3) }); }
     cards(m, 5, list, r);
   } else if (kind === 'reed') {

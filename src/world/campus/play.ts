@@ -24,7 +24,7 @@ function climb({ m, L, solid }: Site): void {
     // Below the floor: colourful boards, so that nobody walks in
     for (let k = 0; k < 4; k++) m.put(x, 0, c, (k * Math.PI) / 2, () => { for (let i = 0; i < 6; i++) m.box(L.plain, [RED, YELLOW, BLUE, wall][(i + k) % 4]!, 0.37, h - 0.42 + (i % 2) * 0.12, 0.05, -1 + i * 0.4, base - 0.1, d); });
     // Roof with a dark tip, as on the playground of the school
-    for (let k = 0; k < 4; k++) m.put(x, top, c, (k * Math.PI) / 2, () => { m.quad(L.plain, '#4a5357', [-1.55, 0, 1.55], [1.55, 0, 1.55], [0, 1.7, 0], [0, 1.7, 0]); m.quad(L.plain, '#31383b', [1.55, 0, 1.55], [-1.55, 0, 1.55], [0, 0.05, 0], [0, 0.05, 0]); m.beam(L.plain, TAN, [-1.55, -0.02, 1.55], [1.55, -0.02, 1.55], 0.1); });
+    for (let k = 0; k < 4; k++) m.put(x, top, c, (k * Math.PI) / 2, () => { m.quad(L.cloth, '#4a5357', [-1.55, 0, 1.55], [1.55, 0, 1.55], [0, 1.7, 0], [0, 1.7, 0]); m.quad(L.cloth, '#31383b', [1.55, 0, 1.55], [-1.55, 0, 1.55], [0, 0.05, 0], [0, 0.05, 0]); m.beam(L.plain, TAN, [-1.55, -0.02, 1.55], [1.55, -0.02, 1.55], 0.1); });
     m.ball(L.plain, YELLOW, 0.14, x, top + 1.74, c, 10);
     for (const side of ['n', 's', 'e', 'w']) {
       const gap = open.find((o) => o[1] === side)?.[0], line = (u: number): Point => (side === 'n' ? [x + u, c - d] : side === 's' ? [x + u, c + d] : side === 'e' ? [x + d, c + u] : [x - d, c + u]);
