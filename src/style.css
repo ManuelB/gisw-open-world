@@ -139,6 +139,7 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: 1.4rem; }
   #menu { gap: .3rem; }
   #menu button { width: 44px; min-height: 44px; padding: 0; }
   #menu button span { display: none; }
+  #place { max-width: calc(100vw - 2.4rem - 5 * 44px - 4 * .3rem); }
   #map { width: 110px; height: 110px; bottom: auto; top: 6.6rem; }
   #help { bottom: 1.6rem; font-size: .78rem; width: 94%; }
   .quests .tabs { display: grid; grid-template-columns: 1fr 1fr; }
@@ -157,6 +158,7 @@ body:has(#panel:not([hidden])) #toasts { top: auto; bottom: 1.4rem; }
   #toasts { top: auto; bottom: 11rem; }
   #start { place-items: center; }
 }
+@media (max-width: 480px) { #place { padding: .4rem .55rem; } #place strong { font-size: min(.95rem, 3.3vw); hyphens: auto; line-height: 1.15; } #place span { font-size: .72rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (min-width: 900px) { body:has(#call:not([hidden])) #people { right: 23rem; } }
 
