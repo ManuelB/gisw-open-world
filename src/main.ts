@@ -8,6 +8,7 @@ import { lang, say, t } from './i18n';
 import { ANIMS, Avatar } from './avatar';
 import { Calls } from './call';
 import { firstLook, lookPicker } from './look-picker';
+import { STATIONS } from './games/stations';
 import { Mascot } from './mascot';
 import { GamePanel } from './games/panel';
 import { Rounds } from './games/rounds';
@@ -587,7 +588,7 @@ function texts(): void {
   $('menu').append(
     el('button', { onclick: () => book.open(), 'aria-label': 'Quests' }, '📜 ', el('span', {}, 'Quests')),
     el('button', { onclick: places, 'aria-label': t('goTo') }, '🧭 ', el('span', {}, t('goTo'))),
-    el('button', { onclick: () => panel.leaderboards(), 'aria-label': t('boards') }, '🏆 ', el('span', {}, t('boards'))),
+    el('button', { onclick: () => panel.leaderboards(STATIONS.find((s) => s.level === zone.id)?.id), 'aria-label': t('boards') }, '🏆 ', el('span', {}, t('boards'))),
     el('button', { onclick: settings, 'aria-label': t('settings') }, '⚙️ ', el('span', {}, t('settings'))));
   $('tracker').addEventListener('click', () => book.open(book.pinned?.track));
   for (const [id, icon, text] of [['call-mic', '🎙', t('mic')], ['call-cam', '📷', t('cam')], ['call-end', '✕', t('hangup')]] as const) { $(id).replaceChildren(`${icon} `, el('span', {}, text)); $(id).setAttribute('aria-label', text); }
