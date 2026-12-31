@@ -33,6 +33,7 @@ The quest book holds 25 quests. The story about the griffin opens chapter by cha
 ## How it works
 
 - **No server.** Public [Nostr](https://nostr.com) relays introduce the browsers to each other ([Trystero](https://github.com/dmotz/trystero)), after that they talk directly through WebRTC. From nine players on, messages hop from player to player instead of everyone being connected to everyone.
+- **Little traffic.** Players hear often from those close by and seldom from the others. Why and how, with measurements: [docs/adr/0001-netzprotokoll.md](docs/adr/0001-netzprotokoll.md) (German).
 - **Campus.** Buildings, paths, fields and trees come from [OpenStreetMap](https://www.openstreetmap.org/#map=18/39.010535/-77.176949). `scripts/osm.mjs` turns an extract into `src/world/osm.json`. The hills come from the elevation data of the U.S. Geological Survey (public domain). Facades, stairs and playgrounds follow photos.
 - **Characters.** Children and the griffin are sculpted by our own scripts in `src/avatar/sculpt`, the griffin after the plush costume of the school's mascot. Walking and running use recorded movements by Quaternius. One number holds the whole appearance.
 - **Rooms.** Modelled after photos on the school's website, including the [pictures of the opening in 1975](https://giswashington.org/historical-photos-documents.html). They give an impression and are not true to scale. The photos themselves are not part of the game or this repository.
