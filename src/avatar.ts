@@ -75,6 +75,11 @@ export class Avatar {
     this.label.visible = !hidden;
     this.group.add(this.label);
   }
+  /** From close by, the sign does not grow any more, or it would hide the others. */
+  signFrom(distance: number): void {
+    const map = this.label?.material.map?.image as { width: number; height: number } | undefined, size = 0.26 * Math.min(1, distance / 6);
+    if (map) this.label!.scale.set((size * map.width) / map.height, size, 1);
+  }
   /** Nobody needs a sign above their own head, it only blocks the view. */
   hideLabel(): void { if (this.label) this.label.visible = false; }
   dispose(): void {

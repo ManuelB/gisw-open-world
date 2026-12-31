@@ -409,6 +409,7 @@ function frame(now: number): void {
   // In a corner the camera ends up right behind the head, which would then fill the picture.
   me.avatar!.group.visible = free ? !!free.me : Math.hypot(camera.position.x - me.x, camera.position.y - me.y - 1.2, camera.position.z - me.z) > 1.1;
   if (free) { camera.position.set(...free.from); camera.lookAt(...free.to); }
+  for (const { avatar } of others.values()) if (avatar.group.visible) avatar.signFrom(camera.position.distanceTo(avatar.group.position));
   // Signs right in front of the camera would hide everything.
   for (const child of zone.group.children) if (child instanceof THREE.Sprite) child.visible = child.position.distanceToSquared(eye.copy(camera.position).sub(zone.group.position)) > 9;
   if (!zone.light.hall) {
