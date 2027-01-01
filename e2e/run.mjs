@@ -204,6 +204,27 @@ const PARTS = {
   check('Relays see neither key', [...relay.events.values()].filter((e) => e.kind === 4712).length >= 2 && [...relay.events.values()].every((e) => e.kind !== 4712 || !JSON.stringify(e).includes(key.slice(0, 20))));
   await c.close(); await d.close();
   },
+  /** A camera that another program uses, or that does not answer, must not stop the chat. */
+  async camera({ check, player }) {
+  const url = `http://localhost:${PORT}/#raum=TESTKAMERA`, moving = () => { const v = document.querySelector('.tile:not(.own) video'); return v?.videoWidth > 0 && v.currentTime > 0.5; };
+  const c = await player('de-DE', 'C', url, () => { const m = navigator.mediaDevices, get = m?.getUserMedia.bind(m); if (m) m.getUserMedia = (wish) => new Promise((ok, no) => { globalThis.answer = () => get(wish).then(ok, no); }); });
+  const d = await player('de-DE', 'D', url, () => { const m = navigator.mediaDevices, get = m?.getUserMedia.bind(m); globalThis.busy = true; if (m) m.getUserMedia = async (wish) => { if (busy && wish.video) throw new DOMException('Could not start video source', 'NotReadableError'); return get(wish); }; });
+  await Promise.all([begin(c, 'Cleo'), begin(d, 'Deniz')]);
+  await eventually(c, () => game.others.size === 1); await eventually(d, () => game.others.size === 1);
+  await put(c, -44, -20.5, 1.6); await put(d, -41.5, -20.5, -1.6);
+  check('Busy camera: the player learns why there is no picture', await eventually(d, () => /Nicht verfügbar: Kamera\./.test(document.querySelector('#toasts').textContent)));
+  await d.screenshot({ path: `${OUT}/camera-busy.png` });
+  check('The chat starts although one camera is busy and the other does not answer', (await eventually(c, () => game.calls.active)) && (await eventually(d, () => game.calls.active)));
+  check('… and the sound gets across', await eventually(c, () => document.querySelector('.tile:not(.own) video')?.srcObject?.getAudioTracks().some((x) => !x.muted)));
+  await d.evaluate(() => { busy = false; }); await d.click('#call-cam');
+  check('When the camera is free again, its button brings the picture', await eventually(c, moving));
+  await c.evaluate(() => answer());
+  check('A camera that answers late is added', await eventually(d, moving) && await c.evaluate(() => document.querySelector('.tile.own video').srcObject?.getVideoTracks().length === 1 && document.querySelector('#call-cam').getAttribute('aria-pressed') === 'true'));
+  // Somebody who has walked away in the meantime is not filmed.
+  await put(c, -20, -20.5);
+  check('Alone, both cameras go off', (await eventually(c, () => tracks.every((x) => x.readyState === 'ended'))) && (await eventually(d, () => tracks.every((x) => x.readyState === 'ended'))));
+  await c.close(); await d.close();
+  },
   /** Networks that allow no direct connection: the browsers get no addresses from each other. */
   async detour({ a, b, check, player }) {
   const url = `http://localhost:${PORT}/#raum=TESTUMWEG2`, walled = () => {
@@ -358,7 +379,7 @@ async function run(part, code) {
   await browser.close();
   console.log(`\n${part}\n${lines.join('\n')}\n${errors.length ? `Console:\n${[...new Set(errors)].slice(0, 20).join('\n')}` : 'No errors in the console'}`);
 }
-await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || ONLY.includes(p)).map((p, i) => run(p, p === 'open' ? '' : 'TESTRAUM2' + 'ABCDEFGH'[i])));
+await Promise.all(Object.keys(PARTS).filter((p) => !ONLY || ONLY.includes(p)).map((p, i) => run(p, p === 'open' ? '' : 'TESTRAUM2' + 'ABCDEFGHJK'[i])));
 server.kill();
 await relay.close();
 process.exit(failed ? 1 : 0);

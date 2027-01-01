@@ -17,6 +17,8 @@ interface Context {
 }
 /** Running past somebody is not a meeting. After the last goodbye the camera stays ready for a moment. */
 const DWELL_MS = 700, GRACE_MS = 6000;
+/** A camera that does not answer, or a question of the browser that nobody has answered yet, must not keep people apart. */
+const PATIENCE_MS = 3000;
 type Kind = 'audio' | 'video';
 
 /**
@@ -72,7 +74,7 @@ export class Calls {
     for (const user of [...this.mine]) if (!here.includes(user)) this.say(user, false);
     // Opening a second microphone can silence the first one, so a chat waits for the end of a recording.
     if (here.length && !this.hushed && (!this.awake || (!this.media && !this.refused && this.useful(here)))) void this.wake(here);
-    if (this.awake && !this.opening) for (const user of here) if (!this.mine.has(user)) this.say(user, true);
+    if (this.awake) for (const user of here) if (!this.mine.has(user)) this.say(user, true);
     for (const user of this.links) { const p = others.get(user), video = this.tiles.get(user)?.querySelector('video'); if (p && video) video.volume = Math.min(1, Math.max(0.35, 1.3 - Math.hypot(p.x - this.ctx.me.x, p.z - this.ctx.me.z) / 10)); }
     if (this.active || here.length) this.aloneSince = now;
     else if (this.awake && !this.opening && now - this.aloneSince > GRACE_MS) void this.rest();
@@ -148,25 +150,37 @@ export class Calls {
   /** Only the browser asks for permission, and only at the first meeting. Whoever refuses can still read, write and listen. */
   private async wake(here: string[]): Promise<void> {
     if (this.opening) return;
-    if (!this.media && !this.refused && this.useful(here)) { await this.open(); this.give(); }
+    this.aloneSince = performance.now();
+    if (!this.media && !this.refused && this.useful(here)) await Promise.race([this.open().then(() => this.ready()), new Promise((done) => setTimeout(done, PATIENCE_MS))]);
+    this.ready();
+  }
+  /** The chat can begin. Called again when the camera comes later than that. */
+  private ready(): void {
     for (const track_ of this.media?.getTracks() ?? []) track_.enabled = this.sends(track_.kind as Kind);
     this.awake = true;
-    this.aloneSince = performance.now();
+    this.give();
+    if (this.active) { this.tile(''); this.buttons(); }
   }
   private sends(kind: Kind): boolean { return wants(kind) && !(this.hushed && kind === 'audio'); }
   private async open(): Promise<void> {
     this.opening = true;
     const audio = wants('audio') && { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     const video = wants('video') && { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20, max: 24 }, facingMode: 'user' };
+    let busy = false;
     // A missing or busy camera should not stop the sound, and the other way round.
     for (const wish of [{ audio, video }, { audio, video: false }, { audio: false, video }]) {
       if (!wish.audio && !wish.video) continue;
       try { this.media = await navigator.mediaDevices.getUserMedia(wish); break; } catch (error) {
-        if ((error as Error).name === 'NotAllowedError') break; // Asking again would be pushy.
+        const { name } = error as Error;
+        if (name === 'NotAllowedError') break; // Asking again would be pushy.
+        busy ||= name !== 'NotFoundError';
       }
     }
     this.refused = !this.media;
-    if (this.refused) toast(t('noMedia'));
+    // On some computers only one program at a time can use the camera.
+    const missing = ([['video', 'cam', '📷'], ['audio', 'mic', '🎙']] as const).filter(([kind]) => wants(kind) && !this.media?.getTracks().some((x) => x.kind === kind));
+    if (busy && missing.length) toast(t('busy', missing.map(([, name]) => t(name)).join(', '), missing.map(([, , icon]) => icon).join(' ')), 9000);
+    else if (this.refused) toast(t('noMedia'));
     this.opening = false;
   }
   /** Nobody is here any more: the camera goes off. */

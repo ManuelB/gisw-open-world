@@ -42,6 +42,7 @@ const TEXTS = {
   waves: ['{0} winkt dir zu', '{0} waves at you'], blocked: ['{0} ist blockiert', '{0} is blocked'],
   noVideo: ['Mit {0} geht gerade nur Textchat: Eure Netze lassen keine direkte Verbindung zu.', 'Only text chat works with {0} right now: your networks do not allow a direct connection.'],
   noMedia: ['Kamera und Mikrofon sind nicht verfügbar. Erlaube sie in den Einstellungen des Browsers.', 'Camera and microphone are not available. Allow them in the settings of your browser.'],
+  busy: ['Nicht verfügbar: {0}. Schließe andere Programme oder Fenster, die gerade darauf zugreifen, und tippe dann hier auf {1}.', 'Not available: {0}. Close other programs or windows that are using it, then press {1} here.'],
   mic: ['Mikrofon', 'Microphone'], cam: ['Kamera', 'Camera'], hangup: ['Verlassen', 'Leave'], chat: ['Nachricht an die Gruppe', 'Message to the group'], send: ['Senden', 'Send'],
   // games
   sub_math: ['Mathematik', 'Maths'], sub_deutsch: ['Deutsch', 'German'], sub_english: ['Englisch', 'English'], sub_sport: ['Sport', 'Sports'],

@@ -26,8 +26,8 @@ export function save(key: string, value: string | null): void {
   } catch { /* Storage can be blocked. Then it only holds for this visit. */ }
 }
 
-export function toast(text: string): void {
+export function toast(text: string, ms = 4200): void {
   const node = el('div', { class: 'toast' }, text);
   $('toasts').append(node);
-  setTimeout(() => node.remove(), 4200);
+  setTimeout(() => node.remove(), ms);
 }
